@@ -18,6 +18,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.actuate.health.HealthEndpoint;
+import org.springframework.boot.actuate.health.Status;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -29,6 +32,7 @@ class AdminDashboardService implements DashboardQueryPort {
 
     private final UserQueryService userQueryService;
     private final AuditLogRepository auditLogRepository;
+    private final ObjectProvider<HealthEndpoint> healthEndpoint;
 
     DashboardMetricsResponse getDashboardMetrics() {
         // Get user counts by status
@@ -47,8 +51,26 @@ class AdminDashboardService implements DashboardQueryPort {
                 activeSessions,
                 pendingUsers,
                 suspendedUsers,
-                "operational" // System health - could be enhanced with actual health checks
+                systemHealth()
         );
+    }
+
+    /**
+     * Overall application health from the actuator (database, Redis, mail):
+     * UP is "operational", DOWN or OUT_OF_SERVICE is "down", anything else
+     * (e.g. UNKNOWN) is "degraded".
+     */
+    String systemHealth() {
+        var endpoint = healthEndpoint.getIfAvailable();
+        if (endpoint == null) return "degraded";
+        try {
+            var status = endpoint.health().getStatus();
+            if (Status.UP.equals(status)) return "operational";
+            if (Status.DOWN.equals(status) || Status.OUT_OF_SERVICE.equals(status)) return "down";
+            return "degraded";
+        } catch (RuntimeException ex) {
+            return "degraded";
+        }
     }
 
     /** Day labels sent to the dashboard, always in English so the JVM locale cannot change them. */

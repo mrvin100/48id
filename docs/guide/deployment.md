@@ -392,7 +392,7 @@ Returns `200 OK` if the application can accept traffic (database and Redis are r
 curl http://localhost:8080/actuator/health
 ```
 
-Returns detailed health information including database and Redis status.
+Returns the overall status and one status per component (`db`, `redis`, `mail`), for example `{"status":"DOWN","components":{"redis":{"status":"DOWN"}}}` with `503`. In production, component details such as versions or hosts are hidden. The admin dashboard's system health tile reads the same status: `operational` (UP), `down` (DOWN or OUT_OF_SERVICE) or `degraded`.
 
 ## Monitoring
 
