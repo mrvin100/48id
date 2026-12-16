@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -187,21 +189,21 @@ class OperatorAccountService {
     // ── Read operations ───────────────────────────────────────────────────────
 
     @Transactional(readOnly = true)
-    List<StudentOperatorController.MyAccountResponse> listAccountsForUser(UUID userId) {
-        return operatorMembershipRepository.findAllByUserId(userId).stream()
-                .filter(m -> m.getStatus() == OperatorMemberStatus.ACTIVE)
-                .flatMap(m -> operatorAccountRepository.findById(m.getOperatorAccountId())
-                        .map(a -> new StudentOperatorController.MyAccountResponse(
-                                a.getId(), a.getName(), a.getDescription(),
-                                a.getOwnedApiKeyId(), a.getCreatedAt(),
-                                m.getMemberRole().name(), m.getStatus().name()))
-                        .stream())
-                .toList();
+    Page<StudentOperatorController.MyAccountResponse> listAccountsForUser(UUID userId, Pageable pageable) {
+        return operatorMembershipRepository
+                .findAllByUserIdAndStatus(userId, OperatorMemberStatus.ACTIVE, pageable)
+                .map(m -> {
+                    var a = findAccount(m.getOperatorAccountId());
+                    return new StudentOperatorController.MyAccountResponse(
+                            a.getId(), a.getName(), a.getDescription(),
+                            a.getOwnedApiKeyId(), a.getCreatedAt(),
+                            m.getMemberRole().name(), m.getStatus().name());
+                });
     }
 
     @Transactional(readOnly = true)
-    List<OperatorAccount> listAllAccounts() {
-        return operatorAccountRepository.findAll();
+    Page<OperatorAccount> listAllAccounts(Pageable pageable) {
+        return operatorAccountRepository.findAll(pageable);
     }
 
     @Transactional(readOnly = true)
@@ -210,13 +212,20 @@ class OperatorAccountService {
     }
 
     @Transactional(readOnly = true)
-    List<StudentOperatorController.MemberResponse> listMembersWithUsers(UUID accountId) {
-        return operatorMembershipRepository.findAllByOperatorAccountId(accountId).stream()
+    Page<StudentOperatorController.MemberResponse> listMembersWithUsers(
+            UUID accountId, UUID callerId, Pageable pageable) {
+        requireMember(accountId, callerId);
+        return operatorMembershipRepository.findAllByOperatorAccountId(accountId, pageable)
                 .map(m -> {
                     var user = userQueryService.findById(m.getUserId()).orElse(null);
                     return StudentOperatorController.MemberResponse.from(m, user);
-                })
-                .toList();
+                });
+    }
+
+    @Transactional(readOnly = true)
+    Page<OperatorMembership> listMembers(UUID accountId, Pageable pageable) {
+        findAccount(accountId);
+        return operatorMembershipRepository.findAllByOperatorAccountId(accountId, pageable);
     }
 
     @Transactional(readOnly = true)

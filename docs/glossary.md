@@ -42,7 +42,7 @@ JSON Web Key Set. A standard document that publishes public keys used to validat
 
 ## Account activation
 
-The transition from `PENDING_ACTIVATION` to `ACTIVE` using an activation token sent by email.
+The transition from `PENDING_ACTIVATION` to `ACTIVE`, made by the user's first successful login.
 
 ## Profile completion
 

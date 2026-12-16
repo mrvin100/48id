@@ -1,12 +1,12 @@
 package io.k48.fortyeightid.operator.internal;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
 
 record OperatorTrafficResponse(
-        List<ApiKeyCall> apiKeyCalls,
-        List<MemberAction> memberActions,
+        Page<ApiKeyCall> apiKeyCalls,
+        Page<MemberAction> memberActions,
         Instant generatedAt) {
 
     record ApiKeyCall(Instant timestamp, String ip, String endpoint, String method, long totalInWindow) {}

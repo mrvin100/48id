@@ -21,6 +21,7 @@ import io.k48.fortyeightid.identity.UserRoleService;
 import io.k48.fortyeightid.shared.exception.OperatorAccountNotFoundException;
 import io.k48.fortyeightid.shared.exception.OperatorOwnershipRequiredException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 @ExtendWith(MockitoExtension.class)
 class OperatorAccountServiceTest {
@@ -211,6 +214,36 @@ class OperatorAccountServiceTest {
     private User buildUser(UUID id) {
         return User.builder().id(id).email("operator@k48.io").name("Operator User")
                 .matricule("K48-B1-1").passwordHash("hash").build();
+    }
+
+    @Test
+    void listAccountsForUser_shouldReturnAPageOfActiveMemberships() {
+        var userId = UUID.randomUUID();
+        var accountId = UUID.randomUUID();
+        var pageable = PageRequest.of(0, 20);
+        var membership = OperatorMembership.builder().operatorAccountId(accountId).userId(userId)
+                .memberRole(OperatorMemberRole.COLLABORATOR).status(OperatorMemberStatus.ACTIVE).build();
+        when(operatorMembershipRepository.findAllByUserIdAndStatus(userId, OperatorMemberStatus.ACTIVE, pageable))
+                .thenReturn(new PageImpl<>(List.of(membership), pageable, 1));
+        when(operatorAccountRepository.findById(accountId)).thenReturn(Optional.of(
+                OperatorAccount.builder().id(accountId).name("Hub").createdAt(Instant.now()).build()));
+
+        var page = service.listAccountsForUser(userId, pageable);
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).name()).isEqualTo("Hub");
+        assertThat(page.getContent().get(0).memberRole()).isEqualTo("COLLABORATOR");
+    }
+
+    @Test
+    void listMembersWithUsers_shouldRefuseANonMember() {
+        var accountId = UUID.randomUUID();
+        var outsider = UUID.randomUUID();
+        when(operatorMembershipRepository.findByOperatorAccountIdAndUserId(accountId, outsider))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.listMembersWithUsers(accountId, outsider, PageRequest.of(0, 20)))
+                .isInstanceOf(OperatorOwnershipRequiredException.class);
     }
 
     private ApiKey buildApiKey(UUID id) {

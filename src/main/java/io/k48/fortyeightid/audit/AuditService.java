@@ -24,8 +24,19 @@ public class AuditService {
     }
 
     @Transactional
+    public void log(UUID userId, String action, Map<String, Object> details, AuditOutcome outcome) {
+        log(userId, action, details, null, null, outcome);
+    }
+
+    @Transactional
     public void log(UUID userId, String action, Map<String, Object> details,
                     String ipAddress, String userAgent) {
+        log(userId, action, details, ipAddress, userAgent, AuditOutcome.SUCCESS);
+    }
+
+    @Transactional
+    public void log(UUID userId, String action, Map<String, Object> details,
+                    String ipAddress, String userAgent, AuditOutcome outcome) {
         try {
             // Auto-capture from request context if not provided
             String capturedIp = ipAddress;
@@ -50,6 +61,7 @@ public class AuditService {
                     .details(objectMapper.writeValueAsString(details))
                     .ipAddress(capturedIp)
                     .userAgent(capturedUserAgent)
+                    .outcome(outcome)
                     .build();
             auditLogRepository.save(entry);
         } catch (Exception ex) {

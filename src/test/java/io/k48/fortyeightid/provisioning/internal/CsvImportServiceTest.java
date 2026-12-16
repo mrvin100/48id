@@ -74,7 +74,7 @@ class CsvImportServiceTest {
         assertThat(result.imported()).isEqualTo(2);
         assertThat(result.failed()).isEqualTo(0);
         verify(userProvisioningService, times(2)).createUser(anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString());
-        verify(passwordResetService, times(2)).initiateActivation(org.mockito.ArgumentMatchers.any(User.class), anyString());
+        verify(passwordResetService, times(2)).sendWelcomeCredentials(org.mockito.ArgumentMatchers.any(User.class), anyString());
     }
 
     @Test

@@ -2,6 +2,7 @@ package io.k48.fortyeightid.audit;
 
 import io.k48.fortyeightid.shared.JwtAuthenticationDetails;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +11,8 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -44,31 +47,41 @@ public class AuditContextAspect {
 
     /**
      * Emits OPERATOR_ACTION for every @RestController method called by a ROLE_OPERATOR principal.
+     * A call that throws is recorded too: FAILURE for an expected refusal (a 48ID business
+     * exception or a Spring Security denial), ERROR for anything else. The exception is rethrown.
      */
     @Around("within(@org.springframework.web.bind.annotation.RestController *)")
     public Object captureOperatorAction(ProceedingJoinPoint joinPoint) throws Throwable {
-        Object result = joinPoint.proceed();
+        Object result;
+        try {
+            result = joinPoint.proceed();
+        } catch (Throwable ex) {
+            recordOperatorAction(isExpectedRefusal(ex) ? AuditOutcome.FAILURE : AuditOutcome.ERROR);
+            throw ex;
+        }
+        recordOperatorAction(AuditOutcome.SUCCESS);
+        return result;
+    }
 
+    private void recordOperatorAction(AuditOutcome outcome) {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null) return result;
+        if (authentication == null) return;
 
         boolean isOperator = authentication.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_OPERATOR".equals(a.getAuthority()));
-        if (!isOperator) return result;
+        if (!isOperator) return;
 
         var requestAttributes = RequestContextHolder.getRequestAttributes();
-        if (!(requestAttributes instanceof ServletRequestAttributes servletAttrs)) return result;
+        if (!(requestAttributes instanceof ServletRequestAttributes servletAttrs)) return;
 
         HttpServletRequest request = servletAttrs.getRequest();
-        String endpoint = request.getRequestURI();
-        String method = request.getMethod();
 
-        UUID userId = null;
+        UUID userId;
         try {
             userId = UUID.fromString(authentication.getName());
         } catch (IllegalArgumentException ignored) {
             // principal is not a UUID — skip
-            return result;
+            return;
         }
 
         String matricule = "unknown";
@@ -77,12 +90,17 @@ public class AuditContextAspect {
         }
 
         auditService.log(userId, "OPERATOR_ACTION", Map.of(
-                "endpoint", endpoint,
-                "method", method,
+                "endpoint", request.getRequestURI(),
+                "httpMethod", request.getMethod(),
                 "userId", userId.toString(),
-                "matricule", matricule));
+                "matricule", matricule,
+                "timestamp", Instant.now().toString()), outcome);
+    }
 
-        return result;
+    private static boolean isExpectedRefusal(Throwable ex) {
+        return ex.getClass().getName().startsWith("io.k48.fortyeightid.")
+                || ex instanceof AccessDeniedException
+                || ex instanceof AuthenticationException;
     }
 
     private void captureRequestContext() {

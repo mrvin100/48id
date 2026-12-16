@@ -3,27 +3,24 @@ package io.k48.fortyeightid.audit;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
+public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSpecificationExecutor<AuditLog> {
 
-    @Query("""
-            SELECT a FROM AuditLog a
-            WHERE (:eventType IS NULL OR a.action = :eventType)
-              AND (:userId IS NULL OR a.userId = :userId)
-              AND (CAST(:from AS timestamp) IS NULL OR a.createdAt >= :from)
-              AND (CAST(:to AS timestamp) IS NULL OR a.createdAt <= :to)
-            ORDER BY a.createdAt DESC
-            """)
-    Page<AuditLog> findWithFilters(
-            @Param("eventType") String eventType,
-            @Param("userId") UUID userId,
-            @Param("from") Instant from,
-            @Param("to") Instant to,
-            Pageable pageable);
+    /** Filtered search, newest first unless the pageable carries its own sort. */
+    default Page<AuditLog> search(AuditLogFilter filter, Pageable pageable) {
+        var sorted = pageable.getSort().isSorted()
+                ? pageable
+                : PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                        Sort.by(Sort.Direction.DESC, "createdAt"));
+        return findAll(filter.toSpecification(), sorted);
+    }
 
     @Query("""
             SELECT a FROM AuditLog a
@@ -94,4 +91,50 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
             """)
     Page<AuditLog> findOperatorActionsByUserIdsPaged(
             @Param("userIds") java.util.Collection<UUID> userIds, Pageable pageable);
+
+    // ── Traffic statistics (aggregated in SQL) ────────────────────────────────
+
+    /**
+     * API calls (API_KEY_USED) per time bucket in [from, to). {@code unit} is a Postgres
+     * date_trunc unit: hour, day, week or month. Buckets are UTC. Each row: [bucket, count].
+     */
+    @Query(value = """
+            SELECT date_trunc(:unit, created_at AT TIME ZONE 'UTC') AS bucket, COUNT(*) AS calls
+            FROM audit_log
+            WHERE action = 'API_KEY_USED'
+              AND created_at >= :from AND created_at < :to
+            GROUP BY bucket
+            ORDER BY bucket
+            """, nativeQuery = true)
+    java.util.List<Object[]> countApiCallsPerBucket(
+            @Param("unit") String unit, @Param("from") Instant from, @Param("to") Instant to);
+
+    /**
+     * Operator actions per operator in [from, to), busiest first.
+     * Each row: [userId, matricule, count].
+     */
+    @Query(value = """
+            SELECT user_id, MAX(details->>'matricule') AS matricule, COUNT(*) AS actions
+            FROM audit_log
+            WHERE action = 'OPERATOR_ACTION'
+              AND user_id IS NOT NULL
+              AND created_at >= :from AND created_at < :to
+            GROUP BY user_id
+            ORDER BY actions DESC
+            """, nativeQuery = true)
+    java.util.List<Object[]> countOperatorActionsPerUser(@Param("from") Instant from, @Param("to") Instant to);
+
+    /**
+     * API calls made with one key, per UTC hour, in [from, to). Each row: [hour, count].
+     */
+    @Query(value = """
+            SELECT date_trunc('hour', created_at AT TIME ZONE 'UTC') AS hour, COUNT(*) AS calls
+            FROM audit_log
+            WHERE action = 'API_KEY_USED'
+              AND details->>'keyId' = :keyId
+              AND created_at >= :from AND created_at < :to
+            GROUP BY hour
+            """, nativeQuery = true)
+    java.util.List<Object[]> countApiKeyCallsPerHour(
+            @Param("keyId") String keyId, @Param("from") Instant from, @Param("to") Instant to);
 }

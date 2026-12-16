@@ -1,18 +1,20 @@
 package io.k48.fortyeightid.operator.internal;
 
+import io.k48.fortyeightid.audit.AuditLog;
 import io.k48.fortyeightid.audit.AuditLogRepository;
 import io.k48.fortyeightid.audit.AuditLogUtils;
 import io.k48.fortyeightid.identity.UserQueryService;
 import io.k48.fortyeightid.shared.exception.OperatorAccountNotFoundException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -26,51 +28,55 @@ class OperatorTrafficService {
     private final UserQueryService userQueryService;
 
     /**
-     * Returns traffic data scoped to the given operator account.
+     * Returns one page of traffic history for the given operator account: API calls made with
+     * its key and actions of its members, newest first. Both lists use the same pageable.
      * Authorization (membership check) is done in the controller before calling this.
      */
-    OperatorTrafficResponse getTrafficForAccount(UUID accountId) {
+    OperatorTrafficResponse getTrafficForAccount(UUID accountId, Pageable pageable) {
         var account = operatorAccountRepository.findById(accountId)
                 .orElseThrow(() -> new OperatorAccountNotFoundException(
                         "Operator account not found: " + accountId));
 
-        // API key calls — pre-compute hour-bucket counts in a single pass
-        List<OperatorTrafficResponse.ApiKeyCall> apiKeyCalls = List.of();
+        Page<OperatorTrafficResponse.ApiKeyCall> apiKeyCalls = Page.empty(pageable);
         if (account.getOwnedApiKeyId() != null) {
-            var rawCalls = auditLogRepository.findApiKeyUsageByKeyId(account.getOwnedApiKeyId().toString());
-
-            // Single pass: group by truncated hour → count
-            Map<Instant, Long> countByHour = rawCalls.stream()
-                    .collect(Collectors.groupingBy(
-                            a -> a.getCreatedAt().truncatedTo(ChronoUnit.HOURS),
-                            Collectors.counting()));
-
-            apiKeyCalls = rawCalls.stream().map(a -> new OperatorTrafficResponse.ApiKeyCall(
+            var keyId = account.getOwnedApiKeyId().toString();
+            var calls = auditLogRepository.findApiKeyUsageByKeyIdPaged(keyId, pageable);
+            var callsPerHour = countCallsPerHour(keyId, calls);
+            apiKeyCalls = calls.map(a -> new OperatorTrafficResponse.ApiKeyCall(
                     a.getCreatedAt(), a.getIpAddress(),
                     AuditLogUtils.extractField(a, "endpoint"),
-                    AuditLogUtils.extractField(a, "method"),
-                    countByHour.getOrDefault(a.getCreatedAt().truncatedTo(ChronoUnit.HOURS), 0L)))
-                    .toList();
+                    AuditLogUtils.extractHttpMethod(a),
+                    callsPerHour.getOrDefault(a.getCreatedAt().truncatedTo(ChronoUnit.HOURS), 0L)));
         }
 
-        // Member actions
         var memberIds = operatorMembershipRepository.findAllByOperatorAccountId(account.getId())
                 .stream().map(OperatorMembership::getUserId).toList();
 
-        var matriculeByUserId = memberIds.stream().collect(Collectors.toMap(
-                Function.identity(),
-                id -> userQueryService.findById(id).map(u -> u.getMatricule()).orElse("unknown")));
-
-        List<OperatorTrafficResponse.MemberAction> memberActions = List.of();
+        Page<OperatorTrafficResponse.MemberAction> memberActions = Page.empty(pageable);
         if (!memberIds.isEmpty()) {
-            memberActions = auditLogRepository.findOperatorActionsByUserIds(memberIds).stream()
+            var matriculeByUserId = memberIds.stream().collect(Collectors.toMap(
+                    Function.identity(),
+                    id -> userQueryService.findById(id).map(u -> u.getMatricule()).orElse("unknown")));
+            memberActions = auditLogRepository.findOperatorActionsByUserIdsPaged(memberIds, pageable)
                     .map(a -> new OperatorTrafficResponse.MemberAction(
                             a.getUserId(),
                             matriculeByUserId.getOrDefault(a.getUserId(), "unknown"),
-                            a.getAction(), AuditLogUtils.extractField(a, "endpoint"), a.getCreatedAt()))
-                    .toList();
+                            a.getAction(), AuditLogUtils.extractField(a, "endpoint"), a.getCreatedAt()));
         }
 
         return new OperatorTrafficResponse(apiKeyCalls, memberActions, Instant.now());
+    }
+
+    /** Calls per UTC hour, for the hours the page covers, counted by the database. */
+    private Map<Instant, Long> countCallsPerHour(String keyId, Page<AuditLog> calls) {
+        if (calls.isEmpty()) return Map.of();
+        var newest = calls.getContent().getFirst().getCreatedAt();
+        var oldest = calls.getContent().getLast().getCreatedAt();
+        var from = oldest.truncatedTo(ChronoUnit.HOURS);
+        var to = newest.truncatedTo(ChronoUnit.HOURS).plus(1, ChronoUnit.HOURS);
+        return auditLogRepository.countApiKeyCallsPerHour(keyId, from, to).stream()
+                .collect(Collectors.toMap(
+                        row -> AuditLogUtils.toUtcInstant(row[0]),
+                        row -> ((Number) row[1]).longValue()));
     }
 }

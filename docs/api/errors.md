@@ -11,9 +11,9 @@ Example:
   "type": "https://48id.k48.io/errors/account-disabled",
   "title": "Account Disabled",
   "status": 401,
-  "detail": "Your account is pending activation. Please activate it first.",
+  "detail": "Your account has been suspended. Contact K48 administration.",
   "timestamp": "2026-03-12T14:46:39Z",
-  "code": "ACCOUNT_NOT_ACTIVATED"
+  "code": "ACCOUNT_SUSPENDED"
 }
 ```
 
@@ -22,7 +22,6 @@ Example:
 | Code | Meaning | Typical status |
 |---|---|---:|
 | `INVALID_CREDENTIALS` | Matricule or password is invalid | 401 |
-| `ACCOUNT_NOT_ACTIVATED` | User must activate account before login | 401 |
 | `ACCOUNT_SUSPENDED` | User is suspended | 401 |
 | `ACCOUNT_LOCKED` | Too many failed attempts or lock condition | 401 |
 | `TOKEN_EXPIRED` | Access token expired | 401 |
@@ -33,6 +32,9 @@ Example:
 | `RESET_TOKEN_INVALID` | Reset or activation token invalid | 400 |
 | `RESET_TOKEN_EXPIRED` | Reset or activation token expired | 400 |
 | `ACCESS_DENIED` | Authenticated user lacks permission | 403 |
+| `INVALID_STATUS_TRANSITION` | Requested account status change is not an allowed transition | 409 |
+| `INVALID_DATE_RANGE` | `from` is not before `to` | 400 |
+| `INVALID_PARAMETER` | A query parameter has a value that cannot be read, e.g. an unknown enum value | 400 |
 
 ## Validation errors
 
@@ -75,7 +77,7 @@ Trusted application endpoints may return a simpler JSON error when the `X-API-Ke
   "errors": [
     {
       "row": 3,
-      "matricule": "K48-2024-001",
+      "matricule": "K48-B1-1",
       "error": "INVALID_EMAIL_FORMAT"
     }
   ]

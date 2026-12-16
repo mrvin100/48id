@@ -5,9 +5,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -35,9 +37,9 @@ class StudentOperatorController {
 
     /** List all operator accounts the caller is an active member of, with their role in each. */
     @GetMapping
-    ResponseEntity<List<MyAccountResponse>> myAccounts(@AuthenticationPrincipal String userId) {
-        var accounts = operatorAccountService.listAccountsForUser(UUID.fromString(userId));
-        return ResponseEntity.ok(accounts);
+    ResponseEntity<Page<MyAccountResponse>> myAccounts(@AuthenticationPrincipal String userId,
+                                                       @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(operatorAccountService.listAccountsForUser(UUID.fromString(userId), pageable));
     }
 
     /** Create a new operator account. Caller becomes OWNER and gains OPERATOR role. */
@@ -59,8 +61,10 @@ class StudentOperatorController {
 
     /** List members of an account the caller belongs to. */
     @GetMapping("/{id}/members")
-    ResponseEntity<List<MemberResponse>> listMembers(@PathVariable UUID id) {
-        return ResponseEntity.ok(operatorAccountService.listMembersWithUsers(id));
+    ResponseEntity<Page<MemberResponse>> listMembers(@PathVariable UUID id,
+                                                     @AuthenticationPrincipal String userId,
+                                                     @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(operatorAccountService.listMembersWithUsers(id, UUID.fromString(userId), pageable));
     }
 
     /** Invite a student by matricule. Caller must be OWNER. */

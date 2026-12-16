@@ -77,7 +77,7 @@ RFC 7807 Problem Details:
 | Endpoint | Limit |
 |---|---|
 | `POST /auth/login` | 5 requests / 15 min per matricule |
-| `POST /auth/forgot-password` | 3 requests / hour per email/IP |
+| `POST /auth/forgot-password` | 3 requests / hour per IP |
 | Global | 100 requests / min per IP |
 
 Response headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`

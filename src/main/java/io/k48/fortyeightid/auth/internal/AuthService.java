@@ -1,5 +1,6 @@
 package io.k48.fortyeightid.auth.internal;
 
+import io.k48.fortyeightid.audit.AuditOutcome;
 import io.k48.fortyeightid.audit.AuditService;
 import io.k48.fortyeightid.auth.PasswordPolicyService;
 import io.k48.fortyeightid.identity.User;
@@ -55,24 +56,35 @@ class AuthService {
             throw new DisabledException("Your account has been suspended. Contact K48 administration.");
         }
 
-        if (user.getStatus() == UserStatus.PENDING_ACTIVATION) {
-            throw new DisabledException("Please activate your account. Check your email for an activation link.");
-        }
-
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             boolean locked = loginAttemptService.recordFailedAttempt(request.matricule());
+            auditService.log(user.getId(), "LOGIN_FAILED", Map.of(
+                    "userId", user.getId().toString(),
+                    "matricule", user.getMatricule(),
+                    "reason", "Wrong password"
+            ), AuditOutcome.FAILURE);
             if (locked) {
                 auditService.log(user.getId(), "ACCOUNT_LOCKED", Map.of(
                         "userId", user.getId().toString(),
                         "matricule", request.matricule(),
                         "reason", "Too many failed login attempts"
-                ));
+                ), AuditOutcome.FAILURE);
             }
             throw new BadCredentialsException("Matricule or password is incorrect.");
         }
 
         // Successful login - reset failed attempts
         loginAttemptService.resetFailedAttempts(request.matricule());
+
+        // A provisioned account is activated by its first successful login
+        if (user.getStatus() == UserStatus.PENDING_ACTIVATION) {
+            user.setStatus(UserStatus.ACTIVE);
+            auditService.log(user.getId(), "ACCOUNT_ACTIVATED", Map.of(
+                    "userId", user.getId().toString(),
+                    "matricule", user.getMatricule(),
+                    "trigger", "FIRST_LOGIN"
+            ));
+        }
 
         // Log successful login audit event
         auditService.log(user.getId(), "LOGIN_SUCCESS", Map.of(

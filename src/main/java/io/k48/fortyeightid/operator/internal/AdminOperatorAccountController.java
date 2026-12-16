@@ -2,9 +2,9 @@ package io.k48.fortyeightid.operator.internal;
 
 import io.k48.fortyeightid.admin.TrafficQueryPort;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -28,9 +28,8 @@ class AdminOperatorAccountController {
     private final TrafficQueryPort trafficQueryPort;
 
     @GetMapping
-    ResponseEntity<List<AccountResponse>> listAccounts() {
-        return ResponseEntity.ok(operatorAccountService.listAllAccounts()
-                .stream().map(AccountResponse::from).toList());
+    ResponseEntity<Page<AccountResponse>> listAccounts(@PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(operatorAccountService.listAllAccounts(pageable).map(AccountResponse::from));
     }
 
     @GetMapping("/{id}")
@@ -39,9 +38,9 @@ class AdminOperatorAccountController {
     }
 
     @GetMapping("/{id}/members")
-    ResponseEntity<List<MemberResponse>> listMembers(@PathVariable UUID id) {
-        return ResponseEntity.ok(operatorAccountService.listMembers(id)
-                .stream().map(MemberResponse::from).toList());
+    ResponseEntity<Page<MemberResponse>> listMembers(@PathVariable UUID id,
+                                                     @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(operatorAccountService.listMembers(id, pageable).map(MemberResponse::from));
     }
 
     @GetMapping("/{id}/traffic")

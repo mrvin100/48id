@@ -20,17 +20,25 @@ public class RefreshTokenService {
 
     private static final String RT_PREFIX = "rt:";
     private static final String USER_RT_PREFIX = "user_rt:";
-    private static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(7);
+    /** Used when {@code fortyeightid.jwt.refresh-token-expiry} is not set. */
+    static final Duration DEFAULT_REFRESH_TOKEN_TTL = Duration.ofDays(7);
 
     private final StringRedisTemplate redisTemplate;
+    private final JwtConfig jwtConfig;
+
+    /** Refresh token lifetime, read from {@code fortyeightid.jwt.refresh-token-expiry} (seconds). */
+    Duration refreshTokenTtl() {
+        long seconds = jwtConfig.getRefreshTokenExpiry();
+        return seconds > 0 ? Duration.ofSeconds(seconds) : DEFAULT_REFRESH_TOKEN_TTL;
+    }
 
     String createRefreshToken(UUID userId) {
         var rawToken = UUID.randomUUID().toString();
         var hash = sha256(rawToken);
 
-        redisTemplate.opsForValue().set(RT_PREFIX + hash, userId.toString(), REFRESH_TOKEN_TTL);
+        redisTemplate.opsForValue().set(RT_PREFIX + hash, userId.toString(), refreshTokenTtl());
         redisTemplate.opsForSet().add(USER_RT_PREFIX + userId, hash);
-        redisTemplate.expire(USER_RT_PREFIX + userId, REFRESH_TOKEN_TTL);
+        redisTemplate.expire(USER_RT_PREFIX + userId, refreshTokenTtl());
 
         return rawToken;
     }
@@ -50,9 +58,9 @@ public class RefreshTokenService {
         // Issue new token
         var newRawToken = UUID.randomUUID().toString();
         var newHash = sha256(newRawToken);
-        redisTemplate.opsForValue().set(RT_PREFIX + newHash, userId, REFRESH_TOKEN_TTL);
+        redisTemplate.opsForValue().set(RT_PREFIX + newHash, userId, refreshTokenTtl());
         redisTemplate.opsForSet().add(USER_RT_PREFIX + userId, newHash);
-        redisTemplate.expire(USER_RT_PREFIX + userId, REFRESH_TOKEN_TTL);
+        redisTemplate.expire(USER_RT_PREFIX + userId, refreshTokenTtl());
 
         return new RefreshTokenResult(UUID.fromString(userId), newRawToken);
     }

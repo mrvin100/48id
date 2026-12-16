@@ -52,7 +52,32 @@ Change user account status.
 { "status": "SUSPENDED" }
 ```
 
-Valid statuses: `ACTIVE`, `SUSPENDED`, `PENDING_ACTIVATION`
+Account statuses and their meaning:
+
+| Status | Meaning |
+|---|---|
+| `PENDING_ACTIVATION` | Provisioned, never logged in. The first successful login activates the account. |
+| `ACTIVE` | Can log in and use the K48 applications. |
+| `SUSPENDED` | Blocked by an administrator. Tokens are revoked and login is refused. |
+
+Allowed transitions:
+
+| From | To |
+|---|---|
+| `PENDING_ACTIVATION` | `ACTIVE`, `SUSPENDED` |
+| `ACTIVE` | `SUSPENDED` |
+| `SUSPENDED` | `ACTIVE` |
+
+Any other change, including setting the current status again, returns `409 Conflict` with code `INVALID_STATUS_TRANSITION`:
+
+```json
+{
+  "status": 409,
+  "title": "Invalid Status Transition",
+  "detail": "Cannot change account status from ACTIVE to PENDING_ACTIVATION",
+  "code": "INVALID_STATUS_TRANSITION"
+}
+```
 
 ---
 
@@ -108,9 +133,18 @@ Import users from CSV file. Multipart form with `file` parameter.
 
 ### `GET /api/v1/admin/audit-log`
 
-Retrieve paginated audit log.
+Retrieve paginated audit log, newest first.
 
-**Query parameters:** `page`, `size`, `sort`, `startDate`, `endDate`, `action`
+**Query parameters** (all optional):
+
+| Parameter | Description |
+|---|---|
+| `page`, `size`, `sort` | Pagination (default size 20, sorted by `createdAt` descending) |
+| `from`, `to` | ISO-8601 instants bounding the event time |
+| `action` | Exact action, e.g. `OPERATOR_ACTION`, `LOGIN_FAILED` (`eventType` is still accepted) |
+| `userId` | UUID of the user who performed the action |
+| `matricule` | Matricule of that user; unknown or not matching `userId` returns an empty page |
+| `status` | `SUCCESS`, `FAILURE` (expected refusal, e.g. wrong password) or `ERROR` (unexpected server error) |
 
 **Response `200`:**
 ```json
@@ -118,9 +152,16 @@ Retrieve paginated audit log.
   "content": [
     {
       "id": "abc123",
-      "action": "USER_CREATED",
+      "action": "OPERATOR_ACTION",
       "userId": "bca4f2f6-...",
-      "details": "{}",
+      "details": {
+        "endpoint": "/api/v1/operator/users",
+        "httpMethod": "GET",
+        "userId": "bca4f2f6-...",
+        "matricule": "K48-B1-3",
+        "timestamp": "2026-03-12T14:46:39Z"
+      },
+      "status": "SUCCESS",
       "ipAddress": "192.168.1.1",
       "userAgent": "Mozilla/5.0...",
       "timestamp": "2026-03-12T14:46:39Z"
@@ -130,6 +171,55 @@ Retrieve paginated audit log.
   "totalPages": 25
 }
 ```
+
+---
+
+## Traffic statistics (Admin only)
+
+### `GET /api/v1/admin/traffic/stats`
+
+Chart-ready traffic aggregated by the database from the audit log.
+
+**Query parameters** (all optional):
+
+| Parameter | Description |
+|---|---|
+| `granularity` | `HOUR`, `DAY` (default), `WEEK` or `MONTH`; buckets are in UTC |
+| `from`, `to` | ISO-8601 instants. Default: a window ending now of 24 hours (`HOUR`), 30 days (`DAY`), 12 weeks (`WEEK`) or 365 days (`MONTH`) |
+
+**Response `200`:**
+```json
+{
+  "granularity": "DAY",
+  "from": "2026-11-16T12:00:00Z",
+  "to": "2026-12-16T12:00:00Z",
+  "callsOverTime": [
+    { "bucket": "2026-12-15T00:00:00Z", "count": 42 },
+    { "bucket": "2026-12-16T00:00:00Z", "count": 17 }
+  ],
+  "activityByOperator": [
+    { "userId": "bca4f2f6-...", "matricule": "K48-B1-3", "count": 25 }
+  ]
+}
+```
+
+- `callsOverTime`: API calls made with an API key (`API_KEY_USED`) per bucket; buckets with no call are omitted.
+- `activityByOperator`: operator actions (`OPERATOR_ACTION`) per operator, busiest first.
+
+**Errors:** `400 INVALID_DATE_RANGE` when `from` is not before `to`; `400 INVALID_PARAMETER` for an unknown `granularity`.
+
+---
+
+## Operator accounts (Admin only)
+
+| Endpoint | Description |
+|---|---|
+| `GET /api/v1/admin/operator-accounts` | All operator accounts, paginated (`page`, `size`, `sort`) |
+| `GET /api/v1/admin/operator-accounts/{id}` | One operator account |
+| `GET /api/v1/admin/operator-accounts/{id}/members` | Members of the account, paginated |
+| `GET /api/v1/admin/operator-accounts/{id}/traffic` | API key calls and member actions of the account, paginated (default size 50) |
+
+Paginated responses use the same page format as `GET /api/v1/admin/users`.
 
 ---
 

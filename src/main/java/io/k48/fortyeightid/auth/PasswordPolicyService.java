@@ -20,7 +20,10 @@ public class PasswordPolicyService {
     private static final Pattern UPPERCASE_PATTERN = Pattern.compile("[A-Z]");
     private static final Pattern LOWERCASE_PATTERN = Pattern.compile("[a-z]");
     private static final Pattern DIGIT_PATTERN = Pattern.compile("[0-9]");
-    private static final Pattern SPECIAL_CHAR_PATTERN = Pattern.compile("[@$!%*?&]");
+    private static final Pattern SPECIAL_CHAR_PATTERN = Pattern.compile("[!@#$%^&*()_+\\-=\\[\\]{}|;:,.<>?]");
+
+    /** Special characters accepted by the policy, as listed in the MVP backlog (48ID-E08-05). */
+    static final String SPECIAL_CHARACTERS = "!@#$%^&*()_+-=[]{}|;:,.<>?";
 
     private static final int MIN_LENGTH = 8;
 
@@ -66,7 +69,7 @@ public class PasswordPolicyService {
         }
 
         if (!SPECIAL_CHAR_PATTERN.matcher(password).find()) {
-            violations.add("Password must contain at least one special character (@$!%*?&)");
+            violations.add("Password must contain at least one special character (" + SPECIAL_CHARACTERS + ")");
         }
 
         return violations;

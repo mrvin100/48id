@@ -33,7 +33,7 @@ Valid token:
   "valid": true,
   "user": {
     "id": "bca4f2f6-3fef-4bc4-8d32-9ee6bd3728e3",
-    "matricule": "K48-2024-001",
+    "matricule": "K48-B1-1",
     "name": "Ama Owusu",
     "email": "student@k48.io",
     "role": "STUDENT",
@@ -78,7 +78,7 @@ Return a minimal public identity payload for a known user ID.
 ```json
 {
   "id": "bca4f2f6-3fef-4bc4-8d32-9ee6bd3728e3",
-  "matricule": "K48-2024-001",
+  "matricule": "K48-B1-1",
   "name": "Ama Owusu",
   "batch": "2024",
   "specialization": "Software Engineering",

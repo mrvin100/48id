@@ -19,7 +19,7 @@ Public endpoint.
 
 ```json
 {
-  "matricule": "K48-2024-001",
+  "matricule": "K48-B1-1",
   "password": "TempPass123!"
 }
 ```
@@ -35,7 +35,7 @@ Public endpoint.
   "requires_password_change": true,
   "user": {
     "id": "bca4f2f6-3fef-4bc4-8d32-9ee6bd3728e3",
-    "matricule": "K48-2024-001",
+    "matricule": "K48-B1-1",
     "name": "Ama Owusu",
     "role": "STUDENT",
     "batch": "2024",
@@ -48,7 +48,6 @@ Public endpoint.
 
 - `400` validation failure
 - `401` invalid credentials
-- `401` `ACCOUNT_NOT_ACTIVATED`
 - `401` `ACCOUNT_SUSPENDED`
 - `401` `ACCOUNT_LOCKED`
 - `429` rate limit exceeded
@@ -154,7 +153,7 @@ Public endpoint.
 
 ### Rate limit
 
-- 3 requests per hour per email
+- 3 requests per hour per IP
 - global IP rate limiting also applies
 
 ### Request body
@@ -218,9 +217,9 @@ Public endpoint.
 
 ---
 
-## `POST /api/v1/auth/activate-account`
+## `POST /api/v1/auth/activate-account` (deprecated)
 
-Activate a provisioned account using the activation token delivered by email.
+Deprecated: a provisioned account is now activated by its first successful `POST /auth/login`. This endpoint only accepts activation tokens from emails sent before that change, and will be removed once those have expired.
 
 ### Authentication
 

@@ -1,7 +1,11 @@
 package io.k48.fortyeightid.operator.internal;
 
 import io.k48.fortyeightid.audit.AuditLog;
+import io.k48.fortyeightid.audit.AuditLogFilter;
 import io.k48.fortyeightid.audit.AuditLogRepository;
+import io.k48.fortyeightid.audit.AuditOutcome;
+import io.k48.fortyeightid.identity.User;
+import io.k48.fortyeightid.identity.UserQueryService;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -25,17 +29,23 @@ import org.springframework.web.bind.annotation.RestController;
 class OperatorAuditController {
 
     private final AuditLogRepository auditLogRepository;
+    private final UserQueryService userQueryService;
     private final OperatorAccountService operatorAccountService;
 
     /**
-     * Returns audit log scoped to the members of the given operator account.
-     * Caller must be an active member of that account.
+     * Returns the audit log of the active members of the given operator account only.
+     * Caller must be an active member of that account. Same filters as the admin audit log:
+     * {@code action} (or {@code eventType}), {@code userId}, {@code matricule}, {@code from},
+     * {@code to}, {@code status}. A user or matricule outside the account returns an empty page.
      */
     @GetMapping
     ResponseEntity<Page<OperatorAuditLogResponse>> getAuditLog(
             @RequestParam UUID accountId,
             @RequestParam(required = false) UUID userId,
+            @RequestParam(required = false) String matricule,
+            @RequestParam(required = false) String action,
             @RequestParam(required = false) String eventType,
+            @RequestParam(required = false) AuditOutcome status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @PageableDefault(size = 20) Pageable pageable,
@@ -50,13 +60,21 @@ class OperatorAuditController {
                 .map(OperatorMembership::getUserId)
                 .toList();
 
-        // If a specific userId filter is requested, ensure it's a member of this account
-        UUID effectiveUserId = (userId != null && memberIds.contains(userId)) ? userId : null;
+        var effectiveUserId = userId;
+        if (matricule != null && !matricule.isBlank()) {
+            var byMatricule = userQueryService.findByMatricule(matricule).map(User::getId);
+            if (byMatricule.isEmpty() || (userId != null && !userId.equals(byMatricule.get()))) {
+                return ResponseEntity.ok(Page.empty(pageable));
+            }
+            effectiveUserId = byMatricule.get();
+        }
+        if (effectiveUserId != null && !memberIds.contains(effectiveUserId)) {
+            return ResponseEntity.ok(Page.empty(pageable));
+        }
 
-        var page = auditLogRepository.findWithFilters(eventType, effectiveUserId, from, to, pageable)
-                .map(this::toResponse);
-
-        return ResponseEntity.ok(page);
+        var filter = new AuditLogFilter(
+                action != null ? action : eventType, effectiveUserId, memberIds, from, to, status);
+        return ResponseEntity.ok(auditLogRepository.search(filter, pageable).map(this::toResponse));
     }
 
     private OperatorAuditLogResponse toResponse(AuditLog audit) {
@@ -64,6 +82,7 @@ class OperatorAuditController {
                 audit.getId(),
                 audit.getUserId(),
                 audit.getAction(),
+                audit.getOutcome(),
                 audit.getIpAddress(),
                 audit.getUserAgent(),
                 audit.getCreatedAt()

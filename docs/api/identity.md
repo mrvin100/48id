@@ -13,7 +13,7 @@ Bearer token required.
 ```json
 {
   "id": "bca4f2f6-3fef-4bc4-8d32-9ee6bd3728e3",
-  "matricule": "K48-2024-001",
+  "matricule": "K48-B1-1",
   "email": "student@k48.io",
   "name": "Ama Owusu",
   "phone": "+237600000000",

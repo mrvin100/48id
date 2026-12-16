@@ -26,7 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 class PasswordResetService implements PasswordResetPort {
 
     private static final long RESET_TOKEN_TTL_SECONDS = 3600;
-    private static final long ACTIVATION_TOKEN_TTL_SECONDS = 86400;
 
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final EmailPort emailService;
@@ -47,11 +46,9 @@ class PasswordResetService implements PasswordResetPort {
 
     @Override
     @Transactional
-    public void initiateActivation(User user, String temporaryPassword) {
-        passwordResetTokenRepository.deleteAllByUserIdAndPurpose(user.getId(), ResetTokenPurpose.ACCOUNT_ACTIVATION);
-        var rawToken = createToken(user.getId(), ResetTokenPurpose.ACCOUNT_ACTIVATION, ACTIVATION_TOKEN_TTL_SECONDS);
-        emailService.sendActivationEmail(user.getEmail(), user.getName(), user.getMatricule(), temporaryPassword, rawToken);
-        log.info("Activation initiated for user {}", user.getId());
+    public void sendWelcomeCredentials(User user, String temporaryPassword) {
+        emailService.sendWelcomeEmail(user.getEmail(), user.getName(), user.getMatricule(), temporaryPassword);
+        log.info("Welcome credentials sent to user {}", user.getId());
     }
 
     @Transactional

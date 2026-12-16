@@ -21,16 +21,13 @@ import org.springframework.util.StreamUtils;
 @RequiredArgsConstructor
 class EmailService implements EmailPort {
 
-    private static final String ACTIVATION_EMAIL_TEMPLATE = "templates/activation-email.html";
+    private static final String WELCOME_EMAIL_TEMPLATE = "templates/welcome-email.html";
     private static final String OPERATOR_INVITE_EMAIL_TEMPLATE = "templates/operator-invite-email.html";
 
     private final JavaMailSender mailSender;
 
     @Value("${fortyeightid.mail.from:no-reply@48id.k48.io}")
     private String fromAddress;
-
-    @Value("${fortyeightid.mail.activation-url:http://localhost:3000/activate-account}")
-    private String activationBaseUrl;
 
     @Value("${fortyeightid.mail.reset-password-url:http://localhost:3000/reset-password}")
     private String resetPasswordBaseUrl;
@@ -43,27 +40,26 @@ class EmailService implements EmailPort {
 
     @Override
     @Async
-    public void sendActivationEmail(String toEmail, String userName, String matricule, String temporaryPassword, String activationToken) {
+    public void sendWelcomeEmail(String toEmail, String userName, String matricule, String temporaryPassword) {
         try {
-            String htmlContent = loadTemplate(ACTIVATION_EMAIL_TEMPLATE)
+            String htmlContent = loadTemplate(WELCOME_EMAIL_TEMPLATE)
                     .replace("{{userName}}", escapeHtml(userName))
                     .replace("{{matricule}}", escapeHtml(matricule))
                     .replace("{{temporaryPassword}}", escapeHtml(temporaryPassword))
-                    .replace("{{loginUrl}}", escapeHtml(loginUrl))
-                    .replace("{{activationUrl}}", escapeHtml(activationBaseUrl + "?token=" + activationToken));
+                    .replace("{{loginUrl}}", escapeHtml(loginUrl));
 
             MimeMessagePreparator preparator = msg -> {
                 msg.setFrom(new InternetAddress(fromAddress));
                 msg.setRecipients(jakarta.mail.Message.RecipientType.TO, InternetAddress.parse(toEmail));
-                msg.setSubject("K48 ID — Activate your account");
+                msg.setSubject("K48 ID — Your account is ready");
                 msg.setText(htmlContent, StandardCharsets.UTF_8.name(), "html");
             };
             mailSender.send(preparator);
-            log.info("Activation email sent to {}", toEmail);
+            log.info("Welcome email sent to {}", toEmail);
         } catch (MailException ex) {
-            log.error("Failed to send activation email to {}: {}", toEmail, ex.getMessage(), ex);
+            log.error("Failed to send welcome email to {}: {}", toEmail, ex.getMessage(), ex);
         } catch (IOException ex) {
-            log.error("Failed to load activation email template: {}", ex.getMessage(), ex);
+            log.error("Failed to load welcome email template: {}", ex.getMessage(), ex);
         }
     }
 

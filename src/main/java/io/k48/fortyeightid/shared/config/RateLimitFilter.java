@@ -3,11 +3,23 @@ package io.k48.fortyeightid.shared.config;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.ConsumptionProbe;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.SequenceInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +34,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final BucketConfiguration loginRateLimit;
     private final BucketConfiguration forgotPasswordRateLimit;
     private final BucketConfiguration globalIpRateLimit;
+    private final String apiPrefix;
+
+    /** Login bodies are tiny; anything larger is not read for rate-limit keying. */
+    private static final int MAX_LOGIN_BODY_BYTES = 8 * 1024;
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -36,21 +53,42 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
 
         // Apply endpoint-specific rate limits
-        if (path.equals("/api/v1/auth/login")) {
-            String matricule = request.getParameter("matricule");
-            if (matricule != null && !matricule.isBlank()) {
-                if (!applyEndpointLimit("login:" + matricule, response, loginRateLimit)) {
-                    return;
-                }
+        HttpServletRequest forwarded = request;
+        if ("POST".equalsIgnoreCase(request.getMethod()) && path.equals(apiPrefix + "/auth/login")) {
+            // The login body is JSON, so the matricule is not a request parameter:
+            // read the body once, key the limit on it, and replay it downstream.
+            CachedBodyRequest cached = CachedBodyRequest.wrap(request);
+            forwarded = cached;
+            String matricule = extractMatricule(cached.body());
+            if (matricule != null
+                    && !applyEndpointLimit("login:" + matricule, response, loginRateLimit)) {
+                return;
             }
-        } else if (path.equals("/api/v1/auth/forgot-password")) {
+        } else if (path.equals(apiPrefix + "/auth/forgot-password")) {
             // Use IP-based limiting for forgot-password endpoint
             if (!applyEndpointLimit("forgot-password:" + clientIp, response, forgotPasswordRateLimit)) {
                 return;
             }
         }
 
-        filterChain.doFilter(request, response);
+        filterChain.doFilter(forwarded, response);
+    }
+
+    static String extractMatricule(byte[] body) {
+        if (body == null || body.length == 0) {
+            return null;
+        }
+        try {
+            JsonNode node = OBJECT_MAPPER.readTree(body);
+            JsonNode matricule = node == null ? null : node.get("matricule");
+            if (matricule == null || !matricule.isTextual() || matricule.asText().isBlank()) {
+                return null;
+            }
+            return matricule.asText().trim().toUpperCase(Locale.ROOT);
+        } catch (IOException e) {
+            // Malformed JSON is rejected later by the controller; only the IP limit applies.
+            return null;
+        }
     }
 
     private boolean applyGlobalIpLimit(String clientIp, HttpServletResponse response) {
@@ -71,6 +109,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             // Rate limit exceeded
             response.setHeader("X-RateLimit-Limit", String.valueOf(config.getBandwidths()[0].getCapacity()));
             response.setHeader("X-RateLimit-Remaining", "0");
+            long retryAfterSeconds = Math.max(1, (probe.getNanosToWaitForRefill() + 999_999_999L) / 1_000_000_000L);
+            response.setHeader("Retry-After", String.valueOf(retryAfterSeconds));
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setContentType("application/json");
             try {
@@ -89,5 +129,84 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return xForwardedFor.split(",")[0].trim();
         }
         return request.getRemoteAddr();
+    }
+
+    /** Request wrapper that holds a small body in memory so it can be read twice. */
+    static final class CachedBodyRequest extends HttpServletRequestWrapper {
+
+        private final byte[] head;
+        private final ServletInputStream rest;
+        private final boolean complete;
+
+        private CachedBodyRequest(HttpServletRequest request, byte[] head,
+                                  ServletInputStream rest, boolean complete) {
+            super(request);
+            this.head = head;
+            this.rest = rest;
+            this.complete = complete;
+        }
+
+        /**
+         * Reads at most {@link #MAX_LOGIN_BODY_BYTES} bytes. A larger body is still
+         * passed on whole, but is not used to key the limit.
+         */
+        static CachedBodyRequest wrap(HttpServletRequest request) throws IOException {
+            ServletInputStream original = request.getInputStream();
+            if (request.getContentLengthLong() > MAX_LOGIN_BODY_BYTES) {
+                return new CachedBodyRequest(request, new byte[0], original, false);
+            }
+            byte[] bytes = original.readNBytes(MAX_LOGIN_BODY_BYTES + 1);
+            boolean complete = bytes.length <= MAX_LOGIN_BODY_BYTES;
+            return new CachedBodyRequest(request, bytes, original, complete);
+        }
+
+        /** The whole body, or {@code null} when it was too large to hold. */
+        byte[] body() {
+            return complete ? head : null;
+        }
+
+        @Override
+        public ServletInputStream getInputStream() {
+            InputStream source = complete
+                    ? new ByteArrayInputStream(head)
+                    : new SequenceInputStream(new ByteArrayInputStream(head), rest);
+            return new ServletInputStream() {
+                private boolean finished;
+
+                @Override
+                public int read() throws IOException {
+                    int b = source.read();
+                    finished = b < 0;
+                    return b;
+                }
+
+                @Override
+                public int read(byte[] b, int off, int len) throws IOException {
+                    int n = source.read(b, off, len);
+                    finished = n < 0;
+                    return n;
+                }
+
+                @Override
+                public boolean isFinished() {
+                    return finished;
+                }
+
+                @Override
+                public boolean isReady() {
+                    return true;
+                }
+
+                @Override
+                public void setReadListener(ReadListener listener) {
+                    throw new UnsupportedOperationException();
+                }
+            };
+        }
+
+        @Override
+        public BufferedReader getReader() {
+            return new BufferedReader(new InputStreamReader(getInputStream(), StandardCharsets.UTF_8));
+        }
     }
 }

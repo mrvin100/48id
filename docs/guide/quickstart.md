@@ -47,7 +47,6 @@ MAIL_HOST=localhost
 MAIL_PORT=1025
 MAIL_FROM=no-reply@48id.local
 MAIL_LOGIN_URL=http://localhost:3000/login
-MAIL_ACTIVATION_URL=http://localhost:3000/activate-account
 MAIL_RESET_PASSWORD_URL=http://localhost:3000/reset-password
 ```
 

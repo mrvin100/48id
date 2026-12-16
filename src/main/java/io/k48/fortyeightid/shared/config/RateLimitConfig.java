@@ -25,7 +25,7 @@ public class RateLimitConfig {
 
     @Bean
     public BucketConfiguration forgotPasswordRateLimit() {
-        // 3 requests per 1 hour per email/IP
+        // 3 requests per 1 hour per IP
         Bandwidth limit = Bandwidth.builder()
                 .capacity(3)
                 .refillIntervally(3, Duration.ofHours(1))

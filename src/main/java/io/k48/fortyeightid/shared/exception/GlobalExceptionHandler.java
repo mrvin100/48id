@@ -12,6 +12,7 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @Slf4j
 @RestControllerAdvice
@@ -230,6 +231,17 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(InvalidStatusTransitionException.class)
+    ProblemDetail handleInvalidStatusTransition(InvalidStatusTransitionException ex) {
+        log.warn("Invalid status transition: {}", ex.getMessage());
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Invalid Status Transition");
+        problem.setType(URI.create("https://48id.k48.io/errors/invalid-status-transition"));
+        problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("code", "INVALID_STATUS_TRANSITION");
+        return problem;
+    }
+
     @ExceptionHandler(CannotPromoteSuspendedUserException.class)
     ProblemDetail handleCannotPromoteSuspended(CannotPromoteSuspendedUserException ex) {
         log.error("Cannot promote suspended user", ex);
@@ -261,6 +273,28 @@ public class GlobalExceptionHandler {
         problem.setType(URI.create("https://48id.k48.io/errors/operator-ownership-required"));
         problem.setProperty("timestamp", Instant.now());
         problem.setProperty("code", "OPERATOR_OWNERSHIP_REQUIRED");
+        return problem;
+    }
+
+    @ExceptionHandler(InvalidDateRangeException.class)
+    ProblemDetail handleInvalidDateRange(InvalidDateRangeException ex) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Invalid Date Range");
+        problem.setType(URI.create("https://48id.k48.io/errors/invalid-date-range"));
+        problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("code", "INVALID_DATE_RANGE");
+        return problem;
+    }
+
+    /** A query parameter that cannot be converted, e.g. an unknown enum value such as status=DONE. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                "Invalid value '%s' for parameter '%s'".formatted(ex.getValue(), ex.getName()));
+        problem.setTitle("Invalid Parameter");
+        problem.setType(URI.create("https://48id.k48.io/errors/invalid-parameter"));
+        problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("code", "INVALID_PARAMETER");
         return problem;
     }
 

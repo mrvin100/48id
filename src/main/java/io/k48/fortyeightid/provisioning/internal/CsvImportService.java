@@ -131,7 +131,7 @@ class CsvImportService {
                         tempPassword
                 );
 
-                passwordResetService.initiateActivation(user, tempPassword);
+                passwordResetService.sendWelcomeCredentials(user, tempPassword);
                 successCount++;
             } catch (DuplicateMatriculeException e) {
                 errors.add(new CsvRowError(row.rowNumber(), row.matricule(), "MATRICULE_ALREADY_EXISTS"));
