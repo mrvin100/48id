@@ -25,7 +25,7 @@ const loginResponse = await fetch('http://localhost:8080/api/v1/auth/login', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
-    matricule: 'K48-2024-001',
+    matricule: 'K48-B1-1',
     password: 'userPassword'
   })
 });
@@ -182,7 +182,7 @@ curl -X POST http://localhost:8080/api/v1/auth/verify-token \
   "valid": true,
   "user": {
     "id": "uuid",
-    "matricule": "K48-2024-001",
+    "matricule": "K48-B1-1",
     "name": "Ama Owusu",
     "email": "ama@k48.io",
     "role": "STUDENT",
@@ -208,7 +208,7 @@ curl -X GET http://localhost:8080/api/v1/users/{user-id}/identity \
   -H "X-API-Key: your-api-key"
 
 # Check if matricule exists
-curl -X GET http://localhost:8080/api/v1/users/K48-2024-001/exists \
+curl -X GET http://localhost:8080/api/v1/users/K48-B1-1/exists \
   -H "X-API-Key: your-api-key"
 ```
 

@@ -41,7 +41,7 @@ POST /api/v1/auth/login
 Content-Type: application/json
 
 {
-  "matricule": "K48-2024-001",
+  "matricule": "K48-B1-1",
   "password": "userPassword"
 }
 ```
@@ -56,7 +56,7 @@ Content-Type: application/json
   "requires_password_change": false,
   "user": {
     "id": "...",
-    "matricule": "K48-2024-001",
+    "matricule": "K48-B1-1",
     "name": "Ama Owusu",
     "role": "STUDENT",
     "batch": "2024",
@@ -210,7 +210,7 @@ Content-Type: application/json
 ```json
 {
   "sub": "user-uuid",
-  "matricule": "K48-2024-001",
+  "matricule": "K48-B1-1",
   "name": "Ama Owusu",
   "role": "STUDENT",
   "batch": "2024",

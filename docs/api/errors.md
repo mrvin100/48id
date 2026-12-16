@@ -77,7 +77,7 @@ Trusted application endpoints may return a simpler JSON error when the `X-API-Ke
   "errors": [
     {
       "row": 3,
-      "matricule": "K48-2024-001",
+      "matricule": "K48-B1-1",
       "error": "INVALID_EMAIL_FORMAT"
     }
   ]

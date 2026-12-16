@@ -19,7 +19,7 @@ Public endpoint.
 
 ```json
 {
-  "matricule": "K48-2024-001",
+  "matricule": "K48-B1-1",
   "password": "TempPass123!"
 }
 ```
@@ -35,7 +35,7 @@ Public endpoint.
   "requires_password_change": true,
   "user": {
     "id": "bca4f2f6-3fef-4bc4-8d32-9ee6bd3728e3",
-    "matricule": "K48-2024-001",
+    "matricule": "K48-B1-1",
     "name": "Ama Owusu",
     "role": "STUDENT",
     "batch": "2024",

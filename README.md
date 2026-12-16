@@ -159,7 +159,7 @@ const response = await fetch('http://localhost:8080/api/v1/auth/login', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
-    matricule: 'K48-2024-001',
+    matricule: 'K48-B1-1',
     password: 'userPassword'
   })
 });

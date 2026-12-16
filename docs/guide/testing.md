@@ -104,7 +104,7 @@ class UserProvisioningIntegrationTest {
     @Test
     void createUser_persistsToDatabase() {
         // Given
-        String matricule = "K48-2024-TEST-001";
+        String matricule = "K48-B1-901";
 
         // When
         var user = userProvisioningService.createUser(
@@ -141,14 +141,14 @@ class AuthControllerTest {
         // Given
         var loginResponse = new LoginResponse(
             "access-token", "refresh-token", "Bearer", 900, false,
-            new LoginResponse.UserInfo("uuid", "K48-2024-001", "Test", "STUDENT", "2024", "SE")
+            new LoginResponse.UserInfo("uuid", "K48-B1-1", "Test", "STUDENT", "2024", "SE")
         );
         when(authService.login(any())).thenReturn(loginResponse);
 
         // When / Then
         mockMvc.perform(post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"matricule\":\"K48-2024-001\",\"password\":\"password\"}"))
+                .content("{\"matricule\":\"K48-B1-1\",\"password\":\"password\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.access_token").value("access-token"));
     }
