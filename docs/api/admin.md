@@ -14,7 +14,8 @@ Retrieve paginated list of users with optional filtering.
 - `sort` — sort criteria, e.g., `createdAt,desc`
 - `status` — filter by status (`ACTIVE`, `PENDING_ACTIVATION`, `SUSPENDED`)
 - `role` — filter by role (`ADMIN`, `STUDENT`)
-- `search` — search by matricule or email
+- `batch` — filter by batch, exact value
+- `search` — part of the matricule, name or email, case-insensitive (up to 100 characters; `%` and `_` are matched literally)
 
 **Response `200`:**
 ```json
