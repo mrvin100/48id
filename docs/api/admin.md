@@ -210,6 +210,19 @@ Chart-ready traffic aggregated by the database from the audit log.
 
 ---
 
+## Operator accounts (Admin only)
+
+| Endpoint | Description |
+|---|---|
+| `GET /api/v1/admin/operator-accounts` | All operator accounts, paginated (`page`, `size`, `sort`) |
+| `GET /api/v1/admin/operator-accounts/{id}` | One operator account |
+| `GET /api/v1/admin/operator-accounts/{id}/members` | Members of the account, paginated |
+| `GET /api/v1/admin/operator-accounts/{id}/traffic` | API key calls and member actions of the account, paginated (default size 50) |
+
+Paginated responses use the same page format as `GET /api/v1/admin/users`.
+
+---
+
 ## Dashboard metrics (Admin only)
 
 ### `GET /api/v1/admin/dashboard/metrics`

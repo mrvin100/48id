@@ -123,4 +123,18 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSp
             ORDER BY actions DESC
             """, nativeQuery = true)
     java.util.List<Object[]> countOperatorActionsPerUser(@Param("from") Instant from, @Param("to") Instant to);
+
+    /**
+     * API calls made with one key, per UTC hour, in [from, to). Each row: [hour, count].
+     */
+    @Query(value = """
+            SELECT date_trunc('hour', created_at AT TIME ZONE 'UTC') AS hour, COUNT(*) AS calls
+            FROM audit_log
+            WHERE action = 'API_KEY_USED'
+              AND details->>'keyId' = :keyId
+              AND created_at >= :from AND created_at < :to
+            GROUP BY hour
+            """, nativeQuery = true)
+    java.util.List<Object[]> countApiKeyCallsPerHour(
+            @Param("keyId") String keyId, @Param("from") Instant from, @Param("to") Instant to);
 }

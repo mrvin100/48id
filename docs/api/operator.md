@@ -4,26 +4,34 @@ Operator accounts allow 48ID students to create multi-tenant application integra
 
 All endpoints require bearer token with `ROLE_OPERATOR` claim.
 
+**Pagination.** Every list endpoint accepts `page` (0-based), `size` (default 20) and `sort` (e.g. `createdAt,desc`) and returns a page: `{ "content": [...], "totalElements", "totalPages", "number", "size", ... }`.
+
 ---
 
 ## Account management
 
 ### `GET /api/v1/operator/accounts`
 
-List all operator accounts the caller belongs to (as OWNER or COLLABORATOR).
+List the operator accounts the caller is an active member of (as OWNER or COLLABORATOR), paginated.
 
 **Response `200`:**
 ```json
-[
-  {
-    "id": "account-uuid",
-    "name": "48Hub Platform",
-    "description": "Operator account for 48Hub",
-    "memberRole": "OWNER",
-    "memberStatus": "ACTIVE",
-    "createdAt": "2026-03-12T14:46:39Z"
-  }
-]
+{
+  "content": [
+    {
+      "id": "account-uuid",
+      "name": "48Hub Platform",
+      "description": "Operator account for 48Hub",
+      "memberRole": "OWNER",
+      "memberStatus": "ACTIVE",
+      "createdAt": "2026-03-12T14:46:39Z"
+    }
+  ],
+  "totalElements": 1,
+  "totalPages": 1,
+  "number": 0,
+  "size": 20
+}
 ```
 
 ---
@@ -51,21 +59,27 @@ Delete an operator account. OWNER only. Returns `204 No Content`.
 
 ### `GET /api/v1/operator/accounts/{id}/members`
 
-List all members with enriched user data.
+List the members of an account with enriched user data, paginated. The caller must be an active member of the account (`403 OPERATOR_OWNERSHIP_REQUIRED` otherwise).
 
 **Response `200`:**
 ```json
-[
-  {
-    "id": "membership-uuid",
-    "userId": "user-uuid",
-    "matricule": "K48-B1-42",
-    "name": "Jean Doe",
-    "memberRole": "OWNER",
-    "status": "ACTIVE",
-    "createdAt": "2026-03-12T14:46:39Z"
-  }
-]
+{
+  "content": [
+    {
+      "id": "membership-uuid",
+      "userId": "user-uuid",
+      "matricule": "K48-B1-42",
+      "name": "Jean Doe",
+      "memberRole": "OWNER",
+      "status": "ACTIVE",
+      "createdAt": "2026-03-12T14:46:39Z"
+    }
+  ],
+  "totalElements": 1,
+  "totalPages": 1,
+  "number": 0,
+  "size": 20
+}
 ```
 
 ---
@@ -202,17 +216,29 @@ Data is aggregated from audit log entries with action `API_KEY_USED`.
 
 ### `GET /api/v1/operator/traffic?accountId=`
 
-Returns traffic data for a specific operator account.
+Returns one page of traffic history for an operator account, newest first. `page`, `size` and `sort` apply to both lists. `totalInWindow` is the number of calls made with the key in the same UTC hour.
 
 **Response `200`:**
 ```json
 {
-  "apiKeyCalls": [
-    { "timestamp": "...", "ip": "1.2.3.4", "endpoint": "/api/v1/auth/verify-token", "method": "POST", "totalInWindow": 5 }
-  ],
-  "memberActions": [
-    { "userId": "uuid", "matricule": "K48-B1-3", "action": "OPERATOR_MEMBER_REMOVED", "endpoint": "...", "timestamp": "..." }
-  ],
+  "apiKeyCalls": {
+    "content": [
+      { "timestamp": "...", "ip": "1.2.3.4", "endpoint": "/api/v1/auth/verify-token", "method": "POST", "totalInWindow": 5 }
+    ],
+    "totalElements": 120,
+    "totalPages": 6,
+    "number": 0,
+    "size": 20
+  },
+  "memberActions": {
+    "content": [
+      { "userId": "uuid", "matricule": "K48-B1-3", "action": "OPERATOR_ACTION", "endpoint": "...", "timestamp": "..." }
+    ],
+    "totalElements": 35,
+    "totalPages": 2,
+    "number": 0,
+    "size": 20
+  },
   "generatedAt": "2026-03-30T14:00:00Z"
 }
 ```
