@@ -71,6 +71,7 @@ public class GlobalExceptionHandler {
         problem.setTitle("User Not Found");
         problem.setType(URI.create("https://48id.k48.io/errors/user-not-found"));
         problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("code", "USER_NOT_FOUND");
         return problem;
     }
 
@@ -81,6 +82,7 @@ public class GlobalExceptionHandler {
         problem.setTitle("Duplicate Matricule");
         problem.setType(URI.create("https://48id.k48.io/errors/duplicate-matricule"));
         problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("code", "MATRICULE_ALREADY_EXISTS");
         return problem;
     }
 
@@ -91,6 +93,7 @@ public class GlobalExceptionHandler {
         problem.setTitle("Duplicate Email");
         problem.setType(URI.create("https://48id.k48.io/errors/duplicate-email"));
         problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("code", "EMAIL_ALREADY_IN_USE");
         return problem;
     }
 
@@ -101,6 +104,7 @@ public class GlobalExceptionHandler {
         problem.setTitle("Validation Error");
         problem.setType(URI.create("https://48id.k48.io/errors/validation"));
         problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("code", "VALIDATION_ERROR");
 
         List<ViolationDetail> violations = ex.getBindingResult().getFieldErrors().stream()
                 .map(fe -> new ViolationDetail(fe.getField(), fe.getDefaultMessage()))

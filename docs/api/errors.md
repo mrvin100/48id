@@ -36,6 +36,10 @@ Example:
 | `INVALID_STATUS_TRANSITION` | Requested account status change is not an allowed transition | 409 |
 | `INVALID_DATE_RANGE` | `from` is not before `to` | 400 |
 | `INVALID_PARAMETER` | A query parameter has a value that cannot be read, e.g. an unknown enum value | 400 |
+| `VALIDATION_ERROR` | Request body fails validation; see `violations` | 400 |
+| `USER_NOT_FOUND` | No user with the given id | 404 |
+| `MATRICULE_ALREADY_EXISTS` | Another account already uses this matricule | 409 |
+| `EMAIL_ALREADY_IN_USE` | Another account already uses this email | 409 |
 
 ## Validation errors
 
