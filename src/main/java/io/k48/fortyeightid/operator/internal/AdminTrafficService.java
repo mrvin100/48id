@@ -79,7 +79,7 @@ class AdminTrafficService implements TrafficQueryPort {
                     .findApiKeyUsageByKeyIdPaged(account.getOwnedApiKeyId().toString(), pageable)
                     .map(a -> new ApiKeyCall(a.getCreatedAt(), a.getIpAddress(),
                             AuditLogUtils.extractField(a, "endpoint"),
-                            AuditLogUtils.extractField(a, "method")));
+                            AuditLogUtils.extractHttpMethod(a)));
         }
 
         var memberIds = operatorMembershipRepository.findAllByOperatorAccountId(accountId)

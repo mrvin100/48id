@@ -65,9 +65,10 @@ class AuditContextAspectTest {
 
         var details = captor.getValue();
         assertThat(details).containsEntry("endpoint", "/api/v1/operator/users");
-        assertThat(details).containsEntry("method", "GET");
+        assertThat(details).containsEntry("httpMethod", "GET");
         assertThat(details).containsEntry("userId", userId.toString());
         assertThat(details).containsEntry("matricule", "K48-B1-3");
+        assertThat(details).containsKey("timestamp");
     }
 
     @Test

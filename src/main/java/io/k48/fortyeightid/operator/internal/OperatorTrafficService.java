@@ -48,7 +48,7 @@ class OperatorTrafficService {
             apiKeyCalls = rawCalls.stream().map(a -> new OperatorTrafficResponse.ApiKeyCall(
                     a.getCreatedAt(), a.getIpAddress(),
                     AuditLogUtils.extractField(a, "endpoint"),
-                    AuditLogUtils.extractField(a, "method"),
+                    AuditLogUtils.extractHttpMethod(a),
                     countByHour.getOrDefault(a.getCreatedAt().truncatedTo(ChronoUnit.HOURS), 0L)))
                     .toList();
         }

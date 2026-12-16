@@ -2,6 +2,7 @@ package io.k48.fortyeightid.audit;
 
 import io.k48.fortyeightid.shared.JwtAuthenticationDetails;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -78,9 +79,10 @@ public class AuditContextAspect {
 
         auditService.log(userId, "OPERATOR_ACTION", Map.of(
                 "endpoint", endpoint,
-                "method", method,
+                "httpMethod", method,
                 "userId", userId.toString(),
-                "matricule", matricule));
+                "matricule", matricule,
+                "timestamp", Instant.now().toString()));
 
         return result;
     }

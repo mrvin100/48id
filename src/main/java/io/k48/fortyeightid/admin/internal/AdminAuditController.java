@@ -2,6 +2,7 @@ package io.k48.fortyeightid.admin.internal;
 
 import io.k48.fortyeightid.audit.AuditLog;
 import io.k48.fortyeightid.audit.AuditLogRepository;
+import io.k48.fortyeightid.audit.AuditLogUtils;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -58,6 +59,7 @@ class AdminAuditController {
                 audit.getId(),
                 audit.getUserId(),
                 audit.getAction(),
+                AuditLogUtils.detailsAsJson(audit),
                 audit.getIpAddress(),
                 audit.getUserAgent(),
                 audit.getCreatedAt()
