@@ -109,6 +109,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             // Rate limit exceeded
             response.setHeader("X-RateLimit-Limit", String.valueOf(config.getBandwidths()[0].getCapacity()));
             response.setHeader("X-RateLimit-Remaining", "0");
+            long retryAfterSeconds = Math.max(1, (probe.getNanosToWaitForRefill() + 999_999_999L) / 1_000_000_000L);
+            response.setHeader("Retry-After", String.valueOf(retryAfterSeconds));
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setContentType("application/json");
             try {

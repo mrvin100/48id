@@ -42,6 +42,7 @@ class RateLimitFilterTest {
         filter.doFilter(login("{\"matricule\":\" k48-b1-1 \",\"password\":\"x\"}", "10.0.0.9"),
                 blocked, new MockFilterChain());
         assertThat(blocked.getStatus()).isEqualTo(429);
+        assertThat(Long.parseLong(blocked.getHeader("Retry-After"))).isPositive();
 
         var other = new MockHttpServletResponse();
         filter.doFilter(login("{\"matricule\":\"K48-B1-2\",\"password\":\"x\"}", "10.0.0.9"),
