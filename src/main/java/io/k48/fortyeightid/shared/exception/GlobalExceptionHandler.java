@@ -220,6 +220,17 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(InvalidRoleException.class)
+    ProblemDetail handleInvalidRole(InvalidRoleException ex) {
+        log.warn("Invalid role change: {}", ex.getMessage());
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Invalid Role");
+        problem.setType(URI.create("https://48id.k48.io/errors/invalid-role"));
+        problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("code", "INVALID_ROLE");
+        return problem;
+    }
+
     @ExceptionHandler(InvalidMatriculeFormatException.class)
     ProblemDetail handleInvalidMatriculeFormat(InvalidMatriculeFormatException ex) {
         log.error("Invalid matricule format", ex);
