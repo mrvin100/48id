@@ -127,9 +127,11 @@ REDIS_PASSWORD=<redis-password>
 JWT_ISSUER=https://id.k48.io
 JWT_ACCESS_TOKEN_EXPIRY=900
 JWT_REFRESH_TOKEN_EXPIRY=2592000
-JWT_RSA_PUBLIC_KEY=<base64-encoded-public-key>
-JWT_RSA_PRIVATE_KEY=<base64-encoded-private-key>
+JWT_RSA_PUBLIC_KEY=file:/run/secrets/jwt-public.pem
+JWT_RSA_PRIVATE_KEY=file:/run/secrets/jwt-private.pem
 ```
+
+Both values are locations of PEM key files, not the key contents. The production profile has no default: the application refuses to start without them. Never use the development keys from `src/main/resources/keys/` in production; generate a dedicated pair as shown below.
 
 #### Mail
 ```env
@@ -160,11 +162,9 @@ openssl genrsa -out private.pem 2048
 
 # Extract public key
 openssl rsa -in private.pem -pubout -out public.pem
-
-# Base64 encode for environment variables
-cat private.pem | base64 | tr -d '\n'
-cat public.pem | base64 | tr -d '\n'
 ```
+
+Mount both files as secrets and point `JWT_RSA_PRIVATE_KEY` / `JWT_RSA_PUBLIC_KEY` at them with `file:` locations.
 
 ## Kubernetes Deployment
 
