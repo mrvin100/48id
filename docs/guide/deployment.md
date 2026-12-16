@@ -126,7 +126,7 @@ REDIS_PASSWORD=<redis-password>
 ```env
 JWT_ISSUER=https://id.k48.io
 JWT_ACCESS_TOKEN_EXPIRY=900
-JWT_REFRESH_TOKEN_EXPIRY=2592000
+JWT_REFRESH_TOKEN_EXPIRY=604800
 JWT_RSA_PUBLIC_KEY=file:/run/secrets/jwt-public.pem
 JWT_RSA_PRIVATE_KEY=file:/run/secrets/jwt-private.pem
 ```

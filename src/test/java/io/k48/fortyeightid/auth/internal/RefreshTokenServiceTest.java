@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -36,8 +37,27 @@ class RefreshTokenServiceTest {
     @Mock
     private SetOperations<String, String> setOps;
 
+    @Mock
+    private JwtConfig jwtConfig;
+
     @InjectMocks
     private RefreshTokenService refreshTokenService;
+
+    @Test
+    void refreshTokenLifetimeComesFromConfiguration() {
+        setupMocks();
+        when(jwtConfig.getRefreshTokenExpiry()).thenReturn(3600L);
+
+        refreshTokenService.createRefreshToken(UUID.randomUUID());
+
+        verify(valueOps).set(startsWith("rt:"), anyString(), eq(Duration.ofHours(1)));
+    }
+
+    @Test
+    void refreshTokenLifetimeDefaultsToSevenDays() {
+        when(jwtConfig.getRefreshTokenExpiry()).thenReturn(0L);
+        assertThat(refreshTokenService.refreshTokenTtl()).isEqualTo(Duration.ofDays(7));
+    }
 
     private void setupMocks() {
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
