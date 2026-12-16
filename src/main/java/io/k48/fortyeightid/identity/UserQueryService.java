@@ -50,9 +50,29 @@ public class UserQueryService {
                 .orElseThrow(() -> new UserNotFoundException("User not found: " + matricule));
     }
 
+    private static final int MAX_SEARCH_LENGTH = 100;
+
     public Page<User> findAll(UserStatus status, String batch, String role, Pageable pageable) {
+        return findAll(status, batch, role, null, pageable);
+    }
+
+    /**
+     * Lists users matching every given filter. {@code search} matches the
+     * matricule, name or email, case-insensitively and anywhere in the value.
+     */
+    public Page<User> findAll(UserStatus status, String batch, String role, String search,
+                              Pageable pageable) {
+        var term = search == null || search.isBlank()
+                ? null
+                : likePattern(search.trim().substring(0, Math.min(search.trim().length(), MAX_SEARCH_LENGTH)));
         Specification<User> spec = (root, query, cb) -> {
             var predicates = new ArrayList<Predicate>();
+            if (term != null) {
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("matricule")), term, '\\'),
+                        cb.like(cb.lower(root.get("name")), term, '\\'),
+                        cb.like(cb.lower(root.get("email")), term, '\\')));
+            }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
@@ -66,6 +86,15 @@ public class UserQueryService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
         return userRepository.findAll(spec, pageable);
+    }
+
+    /** Escapes LIKE wildcards so the term is matched literally. */
+    private static String likePattern(String term) {
+        var escaped = term.toLowerCase(java.util.Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        return "%" + escaped + "%";
     }
 
     public User save(User user) {

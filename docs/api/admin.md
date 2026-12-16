@@ -14,7 +14,8 @@ Retrieve paginated list of users with optional filtering.
 - `sort` — sort criteria, e.g., `createdAt,desc`
 - `status` — filter by status (`ACTIVE`, `PENDING_ACTIVATION`, `SUSPENDED`)
 - `role` — filter by role (`ADMIN`, `STUDENT`)
-- `search` — search by matricule or email
+- `batch` — filter by batch, exact value
+- `search` — part of the matricule, name or email, case-insensitive (up to 100 characters; `%` and `_` are matched literally)
 
 **Response `200`:**
 ```json
@@ -45,7 +46,7 @@ Retrieve paginated list of users with optional filtering.
 
 ### `PUT /api/v1/admin/users/{id}/status`
 
-Change user account status.
+Change user account status. Suspending an account ends its sessions at once: its refresh tokens are deleted and its current access tokens are refused from the next request.
 
 **Request body:**
 ```json
@@ -78,6 +79,25 @@ Any other change, including setting the current status again, returns `409 Confl
   "code": "INVALID_STATUS_TRANSITION"
 }
 ```
+
+---
+
+### `PUT /api/v1/admin/users/{id}/role`
+
+Switch a user between `ADMIN` and `STUDENT`.
+
+```json
+{ "role": "ADMIN" }
+```
+
+The new role replaces the user's previous `ADMIN` or `STUDENT` role. `OPERATOR` is kept: it comes from owning an operator account and cannot be set or removed here. A role change is written to the audit log as `ROLE_CHANGED`; the user's current access token keeps the old role until it expires.
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `CANNOT_CHANGE_OWN_ROLE` | The admin targets their own account |
+| 400 | `CANNOT_PROMOTE_SUSPENDED_USER` | Promoting a suspended user to `ADMIN` |
+| 400 | `INVALID_ROLE` | Unknown role, or `OPERATOR` |
+| 404 | `USER_NOT_FOUND` | No user with this id |
 
 ---
 

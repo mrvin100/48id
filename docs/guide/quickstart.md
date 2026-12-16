@@ -39,8 +39,8 @@ REDIS_PORT=6379
 
 # JWT
 JWT_ISSUER=http://localhost:8080
-JWT_RSA_PUBLIC_KEY=classpath:keys/public.pem
-JWT_RSA_PRIVATE_KEY=classpath:keys/private.pem
+JWT_RSA_PUBLIC_KEY=file:dev-keys/public.pem
+JWT_RSA_PRIVATE_KEY=file:dev-keys/private.pem
 
 # Mail (use Mailpit for local dev)
 MAIL_HOST=localhost

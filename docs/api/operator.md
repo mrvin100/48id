@@ -10,6 +10,8 @@ All endpoints require bearer token with `ROLE_OPERATOR` claim.
 
 ## Account management
 
+These endpoints take a signed-in user's bearer token. Calls authenticated with an API key (`X-API-Key`) are refused with `403`.
+
 ### `GET /api/v1/operator/accounts`
 
 List the operator accounts the caller is an active member of (as OWNER or COLLABORATOR), paginated.
@@ -209,6 +211,26 @@ Data is aggregated from audit log entries with action `API_KEY_USED`.
   "totalPages": 2
 }
 ```
+
+---
+
+## Dashboard
+
+### `GET /api/v1/operator/dashboard/metrics?accountId=`
+
+Figures for one operator account. The caller must be an active member. Nothing here counts users outside the account.
+
+```json
+{
+  "totalMembers": 3,
+  "activeMembers": 2,
+  "pendingMembers": 1,
+  "apiKeyCalls": 1840,
+  "memberActions": 57
+}
+```
+
+`apiKeyCalls` counts every call made with the account's API key; `memberActions` counts the account members' operator actions.
 
 ---
 

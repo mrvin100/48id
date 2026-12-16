@@ -131,7 +131,7 @@ JWT_RSA_PUBLIC_KEY=file:/run/secrets/jwt-public.pem
 JWT_RSA_PRIVATE_KEY=file:/run/secrets/jwt-private.pem
 ```
 
-Both values are locations of PEM key files, not the key contents. The production profile has no default: the application refuses to start without them. Never use the development keys from `src/main/resources/keys/` in production; generate a dedicated pair as shown below.
+Both values are locations of PEM key files, not the key contents. The production profile has no default: the application refuses to start without them. Never use the development keys from `dev-keys/` in production (they are public and not shipped in the jar); generate a dedicated pair as shown below.
 
 #### Mail
 ```env
@@ -392,7 +392,7 @@ Returns `200 OK` if the application can accept traffic (database and Redis are r
 curl http://localhost:8080/actuator/health
 ```
 
-Returns detailed health information including database and Redis status.
+Returns the overall status and one status per component (`db`, `redis`, `mail`), for example `{"status":"DOWN","components":{"redis":{"status":"DOWN"}}}` with `503`. In production, component details such as versions or hosts are hidden. The admin dashboard's system health tile reads the same status: `operational` (UP), `down` (DOWN or OUT_OF_SERVICE) or `degraded`.
 
 ## Monitoring
 
@@ -576,7 +576,15 @@ Adjust resource limits based on load:
 - **Connection pooling** tuning
 - **Caching** for frequent queries (future enhancement)
 
-## Disaster Recovery
+## Housekeeping
+
+Two daily jobs run at 03:15 and 03:30 UTC (`SCHEDULING_ENABLED=false` turns both off):
+
+- **Token cleanup** deletes password reset, activation and operator invite tokens that were used or have expired. Refresh tokens live in Redis and expire on their own.
+- **Audit retention** deletes audit entries older than `AUDIT_RETENTION_DAYS`. The default, `0`, keeps every entry; set a period that matches your retention policy.
+
+The jobs are safe to run on several instances at once: each delete is idempotent.
+
 
 ### RTO/RPO Targets
 

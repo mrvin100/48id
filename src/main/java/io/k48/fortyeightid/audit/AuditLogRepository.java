@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -185,4 +186,9 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSp
             """, nativeQuery = true)
     java.util.List<Object[]> countApiKeyCallsPerHour(
             @Param("keyId") String keyId, @Param("from") Instant from, @Param("to") Instant to);
+
+    /** Deletes entries older than the given instant, for the audit retention job. */
+    @Modifying
+    @Query("DELETE FROM AuditLog a WHERE a.createdAt < :before")
+    int deleteOlderThan(@Param("before") Instant before);
 }

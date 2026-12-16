@@ -134,7 +134,7 @@ SPRING_PROFILES_ACTIVE=test
 ## Security Considerations
 
 ### JWT Keys
-- **Development**: Uses provided keys in `src/main/resources/keys/`
+- **Development**: Uses the keys in `dev-keys/` at the repository root. They are not packaged into the jar or the Docker image; Docker Compose mounts them read-only. They are public, so never use them outside local development and tests.
 - **Production**: Generate new RSA key pair and store securely
 
 ### Database

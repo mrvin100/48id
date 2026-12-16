@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Set;
 import java.util.UUID;
@@ -25,6 +26,7 @@ public class RefreshTokenService {
 
     private final StringRedisTemplate redisTemplate;
     private final JwtConfig jwtConfig;
+    private final AccessTokenRevocationStore accessTokenRevocations;
 
     /** Refresh token lifetime, read from {@code fortyeightid.jwt.refresh-token-expiry} (seconds). */
     Duration refreshTokenTtl() {
@@ -74,7 +76,9 @@ public class RefreshTokenService {
         }
     }
 
+    /** Ends every session of the user: refresh tokens and already issued access tokens. */
     public void revokeAllForUser(UUID userId) {
+        accessTokenRevocations.revokeIssuedBefore(userId, Instant.now());
         Set<String> hashes = redisTemplate.opsForSet().members(USER_RT_PREFIX + userId);
         if (hashes != null && !hashes.isEmpty()) {
             var keys = hashes.stream().map(h -> RT_PREFIX + h).toList();

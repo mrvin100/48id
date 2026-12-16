@@ -33,8 +33,9 @@ class AdminUserController {
             @RequestParam(required = false) UserStatus status,
             @RequestParam(required = false) String batch,
             @RequestParam(required = false) String role,
+            @RequestParam(required = false) String search,
             @PageableDefault(size = 20) Pageable pageable) {
-        var page = adminUserService.listUsers(status, batch, role, pageable)
+        var page = adminUserService.listUsers(status, batch, role, search, pageable)
                 .map(UserResponse::from);
         return ResponseEntity.ok(page);
     }

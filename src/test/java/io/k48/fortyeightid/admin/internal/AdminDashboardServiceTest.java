@@ -29,6 +29,12 @@ class AdminDashboardServiceTest {
     @Mock
     private AuditLogRepository auditLogRepository;
 
+    @Mock
+    private org.springframework.beans.factory.ObjectProvider<org.springframework.boot.actuate.health.HealthEndpoint> healthEndpoint;
+
+    @Mock
+    private org.springframework.boot.actuate.health.HealthEndpoint endpoint;
+
     @InjectMocks
     private AdminDashboardService service;
 
@@ -47,6 +53,19 @@ class AdminDashboardServiceTest {
         assertThat(metrics.pendingActivations()).isEqualTo(2);
         assertThat(metrics.suspendedUsers()).isEqualTo(1);
         assertThat(metrics.activeSessions()).isEqualTo(4);
+    }
+
+    @Test
+    void systemHealthFollowsTheActuatorStatus() {
+        when(healthEndpoint.getIfAvailable()).thenReturn(endpoint);
+        when(endpoint.health()).thenReturn(org.springframework.boot.actuate.health.Health.up().build());
+        assertThat(service.systemHealth()).isEqualTo("operational");
+
+        when(endpoint.health()).thenReturn(org.springframework.boot.actuate.health.Health.down().build());
+        assertThat(service.systemHealth()).isEqualTo("down");
+
+        when(endpoint.health()).thenReturn(org.springframework.boot.actuate.health.Health.unknown().build());
+        assertThat(service.systemHealth()).isEqualTo("degraded");
     }
 
     @Test

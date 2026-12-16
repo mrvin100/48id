@@ -38,8 +38,9 @@ class AdminUserService {
     private final PasswordResetPort passwordResetService;
     private final LoginAttemptPort loginAttemptService;
 
-    Page<User> listUsers(UserStatus status, String batch, String role, Pageable pageable) {
-        return userQueryService.findAll(status, batch, role, pageable);
+    Page<User> listUsers(UserStatus status, String batch, String role, String search,
+                         Pageable pageable) {
+        return userQueryService.findAll(status, batch, role, search, pageable);
     }
 
     User getUser(UUID userId) {

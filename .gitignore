@@ -47,7 +47,7 @@ out/
 ### Security ###
 *.pem
 *.key
-!src/main/resources/keys/*.pem
+!dev-keys/*.pem
 
 ### Docker ###
 docker-compose.override.yml

@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("${fortyeightid.api.prefix}/admin/audit-log")
-@PreAuthorize("hasRole('ADMIN') or hasRole('OPERATOR')")
+@PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
 class AdminAuditController {
 

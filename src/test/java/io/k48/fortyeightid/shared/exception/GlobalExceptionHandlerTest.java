@@ -16,6 +16,7 @@ class GlobalExceptionHandlerTest {
         assertThat(problem.getStatus()).isEqualTo(HttpStatus.NOT_FOUND.value());
         assertThat(problem.getTitle()).isEqualTo("User Not Found");
         assertThat(problem.getDetail()).contains("abc");
+        assertThat(problem.getProperties()).containsEntry("code", "USER_NOT_FOUND");
     }
 
     @Test
@@ -23,6 +24,7 @@ class GlobalExceptionHandlerTest {
         var problem = handler.handleDuplicateMatricule(new DuplicateMatriculeException("K48-001"));
         assertThat(problem.getStatus()).isEqualTo(HttpStatus.CONFLICT.value());
         assertThat(problem.getTitle()).isEqualTo("Duplicate Matricule");
+        assertThat(problem.getProperties()).containsEntry("code", "MATRICULE_ALREADY_EXISTS");
     }
 
     @Test
@@ -30,6 +32,7 @@ class GlobalExceptionHandlerTest {
         var problem = handler.handleDuplicateEmail(new DuplicateEmailException("a@b.com"));
         assertThat(problem.getStatus()).isEqualTo(HttpStatus.CONFLICT.value());
         assertThat(problem.getTitle()).isEqualTo("Duplicate Email");
+        assertThat(problem.getProperties()).containsEntry("code", "EMAIL_ALREADY_IN_USE");
     }
 
     @Test

@@ -40,6 +40,9 @@ class RefreshTokenServiceTest {
     @Mock
     private JwtConfig jwtConfig;
 
+    @Mock
+    private AccessTokenRevocationStore accessTokenRevocations;
+
     @InjectMocks
     private RefreshTokenService refreshTokenService;
 
@@ -130,5 +133,6 @@ class RefreshTokenServiceTest {
         refreshTokenService.revokeAllForUser(userId);
 
         verify(redisTemplate).delete(eq("user_rt:" + userId));
+        verify(accessTokenRevocations).revokeIssuedBefore(eq(userId), org.mockito.ArgumentMatchers.any());
     }
 }

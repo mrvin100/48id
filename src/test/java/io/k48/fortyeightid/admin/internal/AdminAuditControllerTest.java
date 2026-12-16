@@ -28,6 +28,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @ExtendWith(MockitoExtension.class)
 class AdminAuditControllerTest {
@@ -52,6 +53,13 @@ class AdminAuditControllerTest {
                 .userAgent("Mozilla/5.0")
                 .createdAt(Instant.now())
                 .build();
+    }
+
+    @Test
+    void adminAuditLogIsForAdminsOnly() {
+        // Operators read their members' entries through /operator/audit-log.
+        var rule = AdminAuditController.class.getAnnotation(PreAuthorize.class).value();
+        assertThat(rule).isEqualTo("hasRole('ADMIN')");
     }
 
     @Test

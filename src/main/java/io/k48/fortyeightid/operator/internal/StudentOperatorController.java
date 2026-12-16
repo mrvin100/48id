@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("${fortyeightid.api.prefix}/operator/accounts")
-@PreAuthorize("isAuthenticated()")
+@PreAuthorize("isAuthenticated() and !hasRole('API_CLIENT')")
 @RequiredArgsConstructor
 class StudentOperatorController {
 

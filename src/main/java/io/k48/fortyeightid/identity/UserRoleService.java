@@ -13,22 +13,25 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class UserRoleService {
 
+    private static final String OPERATOR = "OPERATOR";
+
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
 
     /**
-     * Replaces all roles with a single new role.
-     * OPERATOR cannot be assigned this way — it is earned through OperatorAccount ownership.
+     * Switches the user between ADMIN and STUDENT.
+     * OPERATOR cannot be assigned this way — it is earned through OperatorAccount ownership —
+     * so a user who already holds it keeps it across the switch.
      */
     @Transactional
     public User changeRole(UUID userId, String newRoleName) {
-        if ("OPERATOR".equals(newRoleName)) {
+        if (OPERATOR.equals(newRoleName)) {
             throw new InvalidRoleException(
                     "OPERATOR role cannot be assigned directly. Use the operator account flow.");
         }
         var user = getUser(userId);
         var role = getRole(newRoleName);
-        user.getRoles().clear();
+        user.getRoles().removeIf(r -> !OPERATOR.equals(r.getName()));
         user.getRoles().add(role);
         return userRepository.save(user);
     }
