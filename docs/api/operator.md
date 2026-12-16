@@ -10,6 +10,8 @@ All endpoints require bearer token with `ROLE_OPERATOR` claim.
 
 ## Account management
 
+These endpoints take a signed-in user's bearer token. Calls authenticated with an API key (`X-API-Key`) are refused with `403`.
+
 ### `GET /api/v1/operator/accounts`
 
 List the operator accounts the caller is an active member of (as OWNER or COLLABORATOR), paginated.
