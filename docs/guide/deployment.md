@@ -576,7 +576,15 @@ Adjust resource limits based on load:
 - **Connection pooling** tuning
 - **Caching** for frequent queries (future enhancement)
 
-## Disaster Recovery
+## Housekeeping
+
+Two daily jobs run at 03:15 and 03:30 UTC (`SCHEDULING_ENABLED=false` turns both off):
+
+- **Token cleanup** deletes password reset, activation and operator invite tokens that were used or have expired. Refresh tokens live in Redis and expire on their own.
+- **Audit retention** deletes audit entries older than `AUDIT_RETENTION_DAYS`. The default, `0`, keeps every entry; set a period that matches your retention policy.
+
+The jobs are safe to run on several instances at once: each delete is idempotent.
+
 
 ### RTO/RPO Targets
 
