@@ -94,6 +94,40 @@ class AuditLogRepositoryTest {
         assertThat(empty.getContent()).isEmpty();
     }
 
+    @Test
+    void summarizeApiKeyUsage_andConsumers_aggregateInTheDatabase() {
+        String keyId = UUID.randomUUID().toString();
+        String details = "{\"keyId\":\"" + keyId + "\"}";
+        auditLogRepository.saveAll(List.of(
+                entry(operatorA, "API_KEY_USED", details, AuditOutcome.SUCCESS, "2026-12-10T08:00:00Z"),
+                entry(operatorA, "API_KEY_USED", details, AuditOutcome.SUCCESS, "2026-12-12T08:00:00Z"),
+                entry(operatorB, "API_KEY_USED", details, AuditOutcome.SUCCESS, "2026-12-11T08:00:00Z"),
+                entry(null, "API_KEY_USED", details, AuditOutcome.SUCCESS, "2026-12-13T08:00:00Z")));
+
+        Object[] usage = auditLogRepository.summarizeApiKeyUsage(keyId, Instant.parse("2026-12-11T12:00:00Z")).get(0);
+        assertThat(((Number) usage[0]).longValue()).isEqualTo(4);
+        assertThat(((Number) usage[1]).longValue()).isEqualTo(2);
+        assertThat(AuditLogUtils.toUtcInstant(usage[2])).isEqualTo(Instant.parse("2026-12-13T08:00:00Z"));
+
+        var consumers = auditLogRepository.summarizeApiKeyConsumers(keyId, PageRequest.of(0, 1));
+        assertThat(consumers.getTotalElements()).isEqualTo(2);
+        Object[] top = consumers.getContent().get(0);
+        assertThat(top[0].toString()).isEqualTo(operatorA.toString());
+        assertThat(((Number) top[1]).longValue()).isEqualTo(2);
+        assertThat(AuditLogUtils.toUtcInstant(top[2])).isEqualTo(Instant.parse("2026-12-10T08:00:00Z"));
+        assertThat(AuditLogUtils.toUtcInstant(top[3])).isEqualTo(Instant.parse("2026-12-12T08:00:00Z"));
+    }
+
+    @Test
+    void summarizeOperatorActions_countsTotalRecentAndLast() {
+        Object[] row = auditLogRepository.summarizeOperatorActions(
+                List.of(operatorA, operatorB), Instant.parse("2026-12-01T10:30:00Z")).get(0);
+
+        assertThat(((Number) row[0]).longValue()).isEqualTo(3);
+        assertThat(((Number) row[1]).longValue()).isEqualTo(2);
+        assertThat(AuditLogUtils.toUtcInstant(row[2])).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
+    }
+
     private void insertUser(UUID id, String matricule) {
         jdbcTemplate.update(
                 "INSERT INTO users (id, matricule, email, name, password_hash, status) VALUES (?, ?, ?, ?, ?, 'ACTIVE')",
