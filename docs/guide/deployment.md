@@ -503,8 +503,20 @@ environment variables yet:
 | `POST /auth/forgot-password` | 3 requests / hour per IP |
 | Global | 100 requests / min per IP |
 
-Buckets are kept in memory on each instance, so with several instances behind a
-load balancer each instance enforces its own limits.
+Buckets are stored in Redis (`rate-limit:*` keys, which expire once a bucket
+would be full again), so every instance behind a load balancer shares the same
+limits. Set `RATE_LIMIT_STORE=memory` to keep them in memory on a single
+instance instead.
+
+The client address comes from the servlet container. With
+`server.forward-headers-strategy=native` (the default, `FORWARD_HEADERS_STRATEGY`),
+Tomcat reads `X-Forwarded-For` only when the request arrives from a trusted
+internal proxy (private address ranges by default). If your load balancer uses
+another range, list it in `server.tomcat.remoteip.internal-proxies`; otherwise
+every request is counted against the proxy's address.
+
+If Redis cannot be reached, the filter logs the error and lets the request
+through rather than failing the whole API.
 
 ## Backup Strategy
 

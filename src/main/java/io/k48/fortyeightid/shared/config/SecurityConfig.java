@@ -40,7 +40,7 @@ public class SecurityConfig {
     private final JwtValidationPort jwtValidationPort;
     private final ApiKeyManagementPort apiKeyManagementPort;
     private final AuditService auditService;
-    private final RateLimitConfig rateLimitConfig;
+    private final RateLimitBucketStore rateLimitBucketStore;
     private final io.github.bucket4j.BucketConfiguration loginRateLimit;
     private final io.github.bucket4j.BucketConfiguration forgotPasswordRateLimit;
     private final io.github.bucket4j.BucketConfiguration globalIpRateLimit;
@@ -50,7 +50,7 @@ public class SecurityConfig {
                           JwtValidationPort jwtValidationPort,
                           ApiKeyManagementPort apiKeyManagementPort,
                           AuditService auditService,
-                          RateLimitConfig rateLimitConfig,
+                          RateLimitBucketStore rateLimitBucketStore,
                           io.github.bucket4j.BucketConfiguration loginRateLimit,
                           io.github.bucket4j.BucketConfiguration forgotPasswordRateLimit,
                           io.github.bucket4j.BucketConfiguration globalIpRateLimit) {
@@ -59,7 +59,7 @@ public class SecurityConfig {
         this.jwtValidationPort = jwtValidationPort;
         this.apiKeyManagementPort = apiKeyManagementPort;
         this.auditService = auditService;
-        this.rateLimitConfig = rateLimitConfig;
+        this.rateLimitBucketStore = rateLimitBucketStore;
         this.loginRateLimit = loginRateLimit;
         this.forgotPasswordRateLimit = forgotPasswordRateLimit;
         this.globalIpRateLimit = globalIpRateLimit;
@@ -78,7 +78,7 @@ public class SecurityConfig {
     // Not @Bean — prevents Tomcat from registering these as servlet filters
     // independently, which causes GenericFilterBean logger NPE on double-init
     private RateLimitFilter rateLimitFilter() {
-        return new RateLimitFilter(rateLimitConfig, loginRateLimit, forgotPasswordRateLimit, globalIpRateLimit, apiPrefix);
+        return new RateLimitFilter(rateLimitBucketStore, loginRateLimit, forgotPasswordRateLimit, globalIpRateLimit, apiPrefix);
     }
 
     private CacheControlFilter cacheControlFilter() {
