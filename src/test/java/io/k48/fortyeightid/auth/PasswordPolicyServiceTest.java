@@ -59,6 +59,13 @@ class PasswordPolicyServiceTest {
     }
 
     @Test
+    void validate_acceptsEverySpecialCharacterFromThePolicy() {
+        for (char c : PasswordPolicyService.SPECIAL_CHARACTERS.toCharArray()) {
+            passwordPolicyService.validate("Secure12" + c);
+        }
+    }
+
+    @Test
     void validate_noSpecialChar_throwsWithViolation() {
         assertThatThrownBy(() -> passwordPolicyService.validate("Secure123"))
                 .isInstanceOf(PasswordPolicyViolationException.class)
