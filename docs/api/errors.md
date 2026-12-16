@@ -33,6 +33,7 @@ Example:
 | `RESET_TOKEN_INVALID` | Reset or activation token invalid | 400 |
 | `RESET_TOKEN_EXPIRED` | Reset or activation token expired | 400 |
 | `ACCESS_DENIED` | Authenticated user lacks permission | 403 |
+| `INVALID_STATUS_TRANSITION` | Requested account status change is not an allowed transition | 409 |
 
 ## Validation errors
 

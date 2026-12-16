@@ -230,6 +230,17 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(InvalidStatusTransitionException.class)
+    ProblemDetail handleInvalidStatusTransition(InvalidStatusTransitionException ex) {
+        log.warn("Invalid status transition: {}", ex.getMessage());
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Invalid Status Transition");
+        problem.setType(URI.create("https://48id.k48.io/errors/invalid-status-transition"));
+        problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("code", "INVALID_STATUS_TRANSITION");
+        return problem;
+    }
+
     @ExceptionHandler(CannotPromoteSuspendedUserException.class)
     ProblemDetail handleCannotPromoteSuspended(CannotPromoteSuspendedUserException ex) {
         log.error("Cannot promote suspended user", ex);

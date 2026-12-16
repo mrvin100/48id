@@ -52,7 +52,32 @@ Change user account status.
 { "status": "SUSPENDED" }
 ```
 
-Valid statuses: `ACTIVE`, `SUSPENDED`, `PENDING_ACTIVATION`
+Account statuses and their meaning:
+
+| Status | Meaning |
+|---|---|
+| `PENDING_ACTIVATION` | Provisioned, never logged in. The first successful login activates the account. |
+| `ACTIVE` | Can log in and use the K48 applications. |
+| `SUSPENDED` | Blocked by an administrator. Tokens are revoked and login is refused. |
+
+Allowed transitions:
+
+| From | To |
+|---|---|
+| `PENDING_ACTIVATION` | `ACTIVE`, `SUSPENDED` |
+| `ACTIVE` | `SUSPENDED` |
+| `SUSPENDED` | `ACTIVE` |
+
+Any other change, including setting the current status again, returns `409 Conflict` with code `INVALID_STATUS_TRANSITION`:
+
+```json
+{
+  "status": 409,
+  "title": "Invalid Status Transition",
+  "detail": "Cannot change account status from ACTIVE to PENDING_ACTIVATION",
+  "code": "INVALID_STATUS_TRANSITION"
+}
+```
 
 ---
 
