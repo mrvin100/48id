@@ -153,7 +153,7 @@ Public endpoint.
 
 ### Rate limit
 
-- 3 requests per hour per email
+- 3 requests per hour per IP
 - global IP rate limiting also applies
 
 ### Request body

@@ -494,13 +494,17 @@ SPRINGDOC_SWAGGER_ENABLED=false
 
 ### Rate Limiting
 
-Adjust rate limits for production:
+Rate limits are set in code (`RateLimitConfig`) and cannot be changed through
+environment variables yet:
 
-```env
-RATE_LIMIT_LOGIN_ATTEMPTS=5
-RATE_LIMIT_LOGIN_WINDOW=900
-RATE_LIMIT_GLOBAL_PER_IP=100
-```
+| Scope | Limit |
+|---|---|
+| `POST /auth/login` | 5 requests / 15 min per matricule (read from the JSON body) |
+| `POST /auth/forgot-password` | 3 requests / hour per IP |
+| Global | 100 requests / min per IP |
+
+Buckets are kept in memory on each instance, so with several instances behind a
+load balancer each instance enforces its own limits.
 
 ## Backup Strategy
 

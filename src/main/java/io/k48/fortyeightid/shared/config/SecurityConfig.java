@@ -78,7 +78,7 @@ public class SecurityConfig {
     // Not @Bean — prevents Tomcat from registering these as servlet filters
     // independently, which causes GenericFilterBean logger NPE on double-init
     private RateLimitFilter rateLimitFilter() {
-        return new RateLimitFilter(rateLimitConfig, loginRateLimit, forgotPasswordRateLimit, globalIpRateLimit);
+        return new RateLimitFilter(rateLimitConfig, loginRateLimit, forgotPasswordRateLimit, globalIpRateLimit, apiPrefix);
     }
 
     private CacheControlFilter cacheControlFilter() {

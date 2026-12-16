@@ -1,0 +1,96 @@
+package io.k48.fortyeightid.shared.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+
+class RateLimitFilterTest {
+
+    private RateLimitConfig config;
+    private RateLimitFilter filter;
+
+    @BeforeEach
+    void setUp() {
+        config = new RateLimitConfig();
+        filter = new RateLimitFilter(config, config.loginRateLimit(), config.forgotPasswordRateLimit(),
+                config.globalIpRateLimit(), "/api/v1");
+    }
+
+    private MockHttpServletRequest login(String body, String ip) {
+        var request = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+        request.setContentType("application/json");
+        request.setContent(body.getBytes(StandardCharsets.UTF_8));
+        request.setRemoteAddr(ip);
+        return request;
+    }
+
+    @Test
+    void loginIsLimitedPerMatriculeFromTheJsonBody() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            var response = new MockHttpServletResponse();
+            filter.doFilter(login("{\"matricule\":\"K48-B1-1\",\"password\":\"x\"}", "10.0.0." + i),
+                    response, new MockFilterChain());
+            assertThat(response.getStatus()).isEqualTo(200);
+        }
+
+        var blocked = new MockHttpServletResponse();
+        filter.doFilter(login("{\"matricule\":\" k48-b1-1 \",\"password\":\"x\"}", "10.0.0.9"),
+                blocked, new MockFilterChain());
+        assertThat(blocked.getStatus()).isEqualTo(429);
+
+        var other = new MockHttpServletResponse();
+        filter.doFilter(login("{\"matricule\":\"K48-B1-2\",\"password\":\"x\"}", "10.0.0.9"),
+                other, new MockFilterChain());
+        assertThat(other.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void loginBodyIsStillReadableDownstream() throws Exception {
+        String body = "{\"matricule\":\"K48-B1-3\",\"password\":\"secret\"}";
+        var chain = new MockFilterChain();
+        filter.doFilter(login(body, "10.0.1.1"), new MockHttpServletResponse(), chain);
+
+        byte[] seen = chain.getRequest().getInputStream().readAllBytes();
+        assertThat(new String(seen, StandardCharsets.UTF_8)).isEqualTo(body);
+    }
+
+    @Test
+    void oversizedLoginBodyIsPassedOnWhole() throws Exception {
+        String body = "{\"matricule\":\"K48-B1-4\",\"pad\":\"" + "a".repeat(10_000) + "\"}";
+        var request = login(body, "10.0.2.1");
+        var chain = new MockFilterChain();
+        var response = new MockHttpServletResponse();
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        byte[] seen = chain.getRequest().getInputStream().readAllBytes();
+        assertThat(seen).hasSize(body.getBytes(StandardCharsets.UTF_8).length);
+    }
+
+    @Test
+    void malformedJsonFallsBackToTheIpLimitOnly() {
+        assertThat(RateLimitFilter.extractMatricule("not json".getBytes(StandardCharsets.UTF_8))).isNull();
+        assertThat(RateLimitFilter.extractMatricule("{\"matricule\":42}".getBytes(StandardCharsets.UTF_8))).isNull();
+        assertThat(RateLimitFilter.extractMatricule(new byte[0])).isNull();
+    }
+
+    @Test
+    void forgotPasswordUsesTheConfiguredPrefix() throws Exception {
+        var prefixed = new RateLimitFilter(config, config.loginRateLimit(), config.forgotPasswordRateLimit(),
+                config.globalIpRateLimit(), "/api/v2");
+        int lastStatus = 0;
+        for (int i = 0; i < 4; i++) {
+            var request = new MockHttpServletRequest("POST", "/api/v2/auth/forgot-password");
+            request.setRemoteAddr("10.0.3.1");
+            var response = new MockHttpServletResponse();
+            prefixed.doFilter(request, response, new MockFilterChain());
+            lastStatus = response.getStatus();
+        }
+        assertThat(lastStatus).isEqualTo(429);
+    }
+}
