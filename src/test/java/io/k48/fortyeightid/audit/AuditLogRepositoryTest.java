@@ -16,6 +16,7 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -25,12 +26,18 @@ class AuditLogRepositoryTest {
     @Autowired
     private AuditLogRepository auditLogRepository;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     private final UUID operatorA = UUID.randomUUID();
     private final UUID operatorB = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
         auditLogRepository.deleteAll();
+        // audit_log.user_id references users(id), so the operators must exist.
+        insertUser(operatorA, "K48-B1-1");
+        insertUser(operatorB, "K48-B1-2");
         auditLogRepository.saveAll(List.of(
                 entry(null, "API_KEY_USED", "{}", AuditOutcome.SUCCESS, "2026-12-01T09:10:00Z"),
                 entry(null, "API_KEY_USED", "{}", AuditOutcome.SUCCESS, "2026-12-01T09:50:00Z"),
@@ -85,6 +92,12 @@ class AuditLogRepositoryTest {
         assertThat(scoped.getContent()).allSatisfy(e -> assertThat(e.getUserId()).isEqualTo(operatorB));
         assertThat(scoped.getTotalElements()).isEqualTo(2);
         assertThat(empty.getContent()).isEmpty();
+    }
+
+    private void insertUser(UUID id, String matricule) {
+        jdbcTemplate.update(
+                "INSERT INTO users (id, matricule, email, name, password_hash, status) VALUES (?, ?, ?, ?, ?, 'ACTIVE')",
+                id, matricule, id + "@k48.test", "Operator " + matricule, "$2a$10$hash");
     }
 
     private static AuditLog entry(UUID userId, String action, String details, AuditOutcome outcome, String at) {
