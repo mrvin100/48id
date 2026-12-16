@@ -131,7 +131,7 @@ JWT_RSA_PUBLIC_KEY=file:/run/secrets/jwt-public.pem
 JWT_RSA_PRIVATE_KEY=file:/run/secrets/jwt-private.pem
 ```
 
-Both values are locations of PEM key files, not the key contents. The production profile has no default: the application refuses to start without them. Never use the development keys from `src/main/resources/keys/` in production; generate a dedicated pair as shown below.
+Both values are locations of PEM key files, not the key contents. The production profile has no default: the application refuses to start without them. Never use the development keys from `dev-keys/` in production (they are public and not shipped in the jar); generate a dedicated pair as shown below.
 
 #### Mail
 ```env
