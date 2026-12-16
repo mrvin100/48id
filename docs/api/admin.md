@@ -174,6 +174,42 @@ Retrieve paginated audit log, newest first.
 
 ---
 
+## Traffic statistics (Admin only)
+
+### `GET /api/v1/admin/traffic/stats`
+
+Chart-ready traffic aggregated by the database from the audit log.
+
+**Query parameters** (all optional):
+
+| Parameter | Description |
+|---|---|
+| `granularity` | `HOUR`, `DAY` (default), `WEEK` or `MONTH`; buckets are in UTC |
+| `from`, `to` | ISO-8601 instants. Default: a window ending now of 24 hours (`HOUR`), 30 days (`DAY`), 12 weeks (`WEEK`) or 365 days (`MONTH`) |
+
+**Response `200`:**
+```json
+{
+  "granularity": "DAY",
+  "from": "2026-11-16T12:00:00Z",
+  "to": "2026-12-16T12:00:00Z",
+  "callsOverTime": [
+    { "bucket": "2026-12-15T00:00:00Z", "count": 42 },
+    { "bucket": "2026-12-16T00:00:00Z", "count": 17 }
+  ],
+  "activityByOperator": [
+    { "userId": "bca4f2f6-...", "matricule": "K48-B1-3", "count": 25 }
+  ]
+}
+```
+
+- `callsOverTime`: API calls made with an API key (`API_KEY_USED`) per bucket; buckets with no call are omitted.
+- `activityByOperator`: operator actions (`OPERATOR_ACTION`) per operator, busiest first.
+
+**Errors:** `400 INVALID_DATE_RANGE` when `from` is not before `to`; `400 INVALID_PARAMETER` for an unknown `granularity`.
+
+---
+
 ## Dashboard metrics (Admin only)
 
 ### `GET /api/v1/admin/dashboard/metrics`

@@ -91,4 +91,36 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSp
             """)
     Page<AuditLog> findOperatorActionsByUserIdsPaged(
             @Param("userIds") java.util.Collection<UUID> userIds, Pageable pageable);
+
+    // ── Traffic statistics (aggregated in SQL) ────────────────────────────────
+
+    /**
+     * API calls (API_KEY_USED) per time bucket in [from, to). {@code unit} is a Postgres
+     * date_trunc unit: hour, day, week or month. Buckets are UTC. Each row: [bucket, count].
+     */
+    @Query(value = """
+            SELECT date_trunc(:unit, created_at AT TIME ZONE 'UTC') AS bucket, COUNT(*) AS calls
+            FROM audit_log
+            WHERE action = 'API_KEY_USED'
+              AND created_at >= :from AND created_at < :to
+            GROUP BY bucket
+            ORDER BY bucket
+            """, nativeQuery = true)
+    java.util.List<Object[]> countApiCallsPerBucket(
+            @Param("unit") String unit, @Param("from") Instant from, @Param("to") Instant to);
+
+    /**
+     * Operator actions per operator in [from, to), busiest first.
+     * Each row: [userId, matricule, count].
+     */
+    @Query(value = """
+            SELECT user_id, MAX(details->>'matricule') AS matricule, COUNT(*) AS actions
+            FROM audit_log
+            WHERE action = 'OPERATOR_ACTION'
+              AND user_id IS NOT NULL
+              AND created_at >= :from AND created_at < :to
+            GROUP BY user_id
+            ORDER BY actions DESC
+            """, nativeQuery = true)
+    java.util.List<Object[]> countOperatorActionsPerUser(@Param("from") Instant from, @Param("to") Instant to);
 }
