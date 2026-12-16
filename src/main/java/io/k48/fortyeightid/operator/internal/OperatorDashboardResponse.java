@@ -1,13 +1,13 @@
 package io.k48.fortyeightid.operator.internal;
 
 /**
- * Read-only dashboard snapshot for OPERATOR consumers.
- * Mirrors DashboardMetricsResponse without the mutable systemHealth field.
+ * Dashboard figures for one operator account: its members and the traffic
+ * of its API key and members. Nothing here covers users outside the account.
  */
 record OperatorDashboardResponse(
-        long totalUsers,
-        long activeUsers,
-        long activeSessions,
-        long pendingActivations,
-        long suspendedUsers
+        long totalMembers,
+        long activeMembers,
+        long pendingMembers,
+        long apiKeyCalls,
+        long memberActions
 ) {}

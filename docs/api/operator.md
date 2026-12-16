@@ -212,6 +212,26 @@ Data is aggregated from audit log entries with action `API_KEY_USED`.
 
 ---
 
+## Dashboard
+
+### `GET /api/v1/operator/dashboard/metrics?accountId=`
+
+Figures for one operator account. The caller must be an active member. Nothing here counts users outside the account.
+
+```json
+{
+  "totalMembers": 3,
+  "activeMembers": 2,
+  "pendingMembers": 1,
+  "apiKeyCalls": 1840,
+  "memberActions": 57
+}
+```
+
+`apiKeyCalls` counts every call made with the account's API key; `memberActions` counts the account members' operator actions.
+
+---
+
 ## Traffic
 
 ### `GET /api/v1/operator/traffic?accountId=`

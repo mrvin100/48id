@@ -65,7 +65,7 @@ class OperatorTrafficServiceTest {
                 .memberRole(OperatorMemberRole.OWNER).status(OperatorMemberStatus.ACTIVE).build();
         when(operatorMembershipRepository.findAllByOperatorAccountId(accountId)).thenReturn(List.of(membership));
         when(auditLogRepository.findOperatorActionsByUserIdsPaged(List.of(userId), PAGE)).thenReturn(Page.empty(PAGE));
-        when(userQueryService.findById(userId)).thenReturn(Optional.empty());
+        when(userQueryService.findAllByIds(List.of(userId))).thenReturn(java.util.Map.of());
 
         var result = operatorTrafficService.getTrafficForAccount(accountId, PAGE);
 
@@ -89,10 +89,34 @@ class OperatorTrafficServiceTest {
                 .memberRole(OperatorMemberRole.COLLABORATOR).status(OperatorMemberStatus.ACTIVE).build();
         when(operatorMembershipRepository.findAllByOperatorAccountId(accountId)).thenReturn(List.of(membership));
         when(auditLogRepository.findOperatorActionsByUserIdsPaged(List.of(userId), PAGE)).thenReturn(Page.empty(PAGE));
-        when(userQueryService.findById(userId)).thenReturn(Optional.empty());
+        when(userQueryService.findAllByIds(List.of(userId))).thenReturn(java.util.Map.of());
 
         var result = operatorTrafficService.getTrafficForAccount(accountId, PAGE);
 
         assertThat(result.apiKeyCalls()).isEmpty();
+    }
+
+    @Test
+    void dashboard_countsOnlyThisAccountsMembersAndTraffic() {
+        var accountId = UUID.randomUUID();
+        var keyId = UUID.randomUUID();
+        var owner = UUID.randomUUID();
+        var invited = UUID.randomUUID();
+        var account = OperatorAccount.builder().id(accountId).name("Hub").ownedApiKeyId(keyId).build();
+        when(operatorAccountRepository.findById(accountId)).thenReturn(Optional.of(account));
+        when(operatorMembershipRepository.findAllByOperatorAccountId(accountId)).thenReturn(List.of(
+                OperatorMembership.builder().operatorAccountId(accountId).userId(owner)
+                        .memberRole(OperatorMemberRole.OWNER).status(OperatorMemberStatus.ACTIVE).build(),
+                OperatorMembership.builder().operatorAccountId(accountId).userId(invited)
+                        .memberRole(OperatorMemberRole.COLLABORATOR).status(OperatorMemberStatus.PENDING).build()));
+        var one = org.springframework.data.domain.PageRequest.of(0, 1);
+        when(auditLogRepository.findApiKeyUsageByKeyIdPaged(keyId.toString(), one))
+                .thenReturn(new PageImpl<>(List.of(), one, 42));
+        when(auditLogRepository.findOperatorActionsByUserIdsPaged(List.of(owner, invited), one))
+                .thenReturn(new PageImpl<>(List.of(), one, 7));
+
+        var result = operatorTrafficService.getDashboardForAccount(accountId);
+
+        assertThat(result).isEqualTo(new OperatorDashboardResponse(2, 1, 1, 42, 7));
     }
 }

@@ -1,6 +1,5 @@
 package io.k48.fortyeightid.operator.internal;
 
-import io.k48.fortyeightid.admin.DashboardQueryPort;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -17,8 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 class OperatorDashboardController {
 
-    private final DashboardQueryPort dashboardQueryPort;
     private final OperatorAccountService operatorAccountService;
+    private final OperatorTrafficService operatorTrafficService;
 
     @GetMapping("/metrics")
     ResponseEntity<OperatorDashboardResponse> getDashboardMetrics(
@@ -26,14 +25,6 @@ class OperatorDashboardController {
             @AuthenticationPrincipal String callerId) {
 
         operatorAccountService.requireActiveMember(accountId, UUID.fromString(callerId));
-
-        var snapshot = dashboardQueryPort.getDashboardSnapshot();
-        return ResponseEntity.ok(new OperatorDashboardResponse(
-                snapshot.totalUsers(),
-                snapshot.activeUsers(),
-                snapshot.activeSessions(),
-                snapshot.pendingActivations(),
-                snapshot.suspendedUsers()
-        ));
+        return ResponseEntity.ok(operatorTrafficService.getDashboardForAccount(accountId));
     }
 }
