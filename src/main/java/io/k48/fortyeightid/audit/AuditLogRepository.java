@@ -75,6 +75,54 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID>, JpaSp
             """, nativeQuery = true)
     Page<AuditLog> findApiKeyUsageByKeyIdPaged(@Param("keyId") String keyId, Pageable pageable);
 
+    /**
+     * One row: total API_KEY_USED calls for the key, calls after {@code since}, last call time.
+     */
+    @Query(value = """
+            SELECT count(*), count(*) FILTER (WHERE created_at > :since), max(created_at)
+            FROM audit_log
+            WHERE action = 'API_KEY_USED'
+              AND details->>'keyId' = :keyId
+            """, nativeQuery = true)
+    java.util.List<Object[]> summarizeApiKeyUsage(@Param("keyId") String keyId, @Param("since") Instant since);
+
+    /**
+     * One row per user who called with the key: user id, call count, first and last call,
+     * most recently active first.
+     */
+    @Query(value = """
+            SELECT user_id, count(*), min(created_at), max(created_at)
+            FROM audit_log
+            WHERE action = 'API_KEY_USED'
+              AND details->>'keyId' = :keyId
+              AND user_id IS NOT NULL
+            GROUP BY user_id
+            ORDER BY max(created_at) DESC, user_id
+            """,
+            countQuery = """
+            SELECT count(DISTINCT user_id)
+            FROM audit_log
+            WHERE action = 'API_KEY_USED'
+              AND details->>'keyId' = :keyId
+              AND user_id IS NOT NULL
+            """,
+            nativeQuery = true)
+    Page<Object[]> summarizeApiKeyConsumers(@Param("keyId") String keyId, Pageable pageable);
+
+    /**
+     * One row: total OPERATOR_ACTION entries for the users, entries after {@code since}, last entry time.
+     */
+    @Query("""
+            SELECT count(a),
+                   coalesce(sum(CASE WHEN a.createdAt > :since THEN 1 ELSE 0 END), 0),
+                   max(a.createdAt)
+            FROM AuditLog a
+            WHERE a.action = 'OPERATOR_ACTION'
+              AND a.userId IN :userIds
+            """)
+    java.util.List<Object[]> summarizeOperatorActions(
+            @Param("userIds") java.util.Collection<UUID> userIds, @Param("since") Instant since);
+
     @Query("""
             SELECT a FROM AuditLog a
             WHERE a.action = 'OPERATOR_ACTION'

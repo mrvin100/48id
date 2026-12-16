@@ -13,6 +13,7 @@ import io.k48.fortyeightid.identity.UserUpdateService;
 import io.k48.fortyeightid.shared.exception.CannotChangeOwnRoleException;
 import io.k48.fortyeightid.shared.exception.CannotDeleteOwnAccountException;
 import io.k48.fortyeightid.shared.exception.CannotPromoteSuspendedUserException;
+import io.k48.fortyeightid.shared.exception.InvalidRoleException;
 import io.k48.fortyeightid.shared.exception.MatriculeImmutableException;
 import io.k48.fortyeightid.shared.exception.UserNotFoundException;
 import java.util.List;
@@ -51,7 +52,7 @@ class AdminUserService {
             throw new CannotChangeOwnRoleException("Admins cannot change their own role");
         }
         if ("OPERATOR".equals(newRole)) {
-            throw new IllegalArgumentException("OPERATOR role cannot be assigned by admin. It is earned through operator account ownership.");
+            throw new InvalidRoleException("OPERATOR role cannot be assigned by admin. It is earned through operator account ownership.");
         }
 
         var user = userQueryService.findById(targetUserId)

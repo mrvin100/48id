@@ -30,7 +30,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
-    private final RateLimitConfig rateLimitConfig;
+    private final RateLimitBucketStore rateLimitBucketStore;
     private final BucketConfiguration loginRateLimit;
     private final BucketConfiguration forgotPasswordRateLimit;
     private final BucketConfiguration globalIpRateLimit;
@@ -96,8 +96,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private boolean applyEndpointLimit(String key, HttpServletResponse response, BucketConfiguration config) {
-        Bucket bucket = rateLimitConfig.getBucket(key, config);
-        ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
+        ConsumptionProbe probe;
+        try {
+            Bucket bucket = rateLimitBucketStore.resolve(key, config);
+            probe = bucket.tryConsumeAndReturnRemaining(1);
+        } catch (RuntimeException e) {
+            // A rate-limit store outage must not take the whole API down: let the request through.
+            log.error("Rate limit store unavailable, request allowed for key: {}", key, e);
+            return true;
+        }
 
         if (probe.isConsumed()) {
             // Add rate limit headers to response
@@ -123,11 +130,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
     }
 
+    /**
+     * The client address as resolved by the servlet container. Behind a reverse proxy,
+     * {@code server.forward-headers-strategy=native} makes Tomcat take it from
+     * X-Forwarded-For only when the request comes from a trusted internal proxy, so a
+     * client cannot pick its own address by sending that header.
+     */
     private String getClientIp(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isBlank()) {
-            return xForwardedFor.split(",")[0].trim();
-        }
         return request.getRemoteAddr();
     }
 

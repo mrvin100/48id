@@ -1,21 +1,18 @@
 package io.k48.fortyeightid.operator.internal;
 
-import io.k48.fortyeightid.audit.AuditLog;
 import io.k48.fortyeightid.audit.AuditLogRepository;
 import io.k48.fortyeightid.audit.AuditLogUtils;
 import io.k48.fortyeightid.identity.UserQueryService;
 import io.k48.fortyeightid.shared.exception.OperatorAccountNotFoundException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
  * operator account's API key (i.e., API consumers of that operator's platform).
  *
  * Data source: audit_log entries with action = 'API_KEY_USED' and details->>'keyId'
- * matching the account's owned API key ID.
+ * matching the account's owned API key ID, aggregated per user in the database.
  *
  * Each consumer record includes:
  * - Matricule, email, batch, status — from user profile
@@ -63,61 +60,30 @@ class OperatorApiConsumerService {
             return Page.empty(pageable);
         }
 
-        // Fetch all audit log entries for this API key
-        var allCalls = auditLogRepository
-                .findApiKeyUsageByKeyId(account.getOwnedApiKeyId().toString());
+        // Aggregate in the database: one row per consumer, already sorted and paged.
+        var unsorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        var rows = auditLogRepository.summarizeApiKeyConsumers(
+                account.getOwnedApiKeyId().toString(), unsorted);
 
-        // Group by userId — track call count, first seen, last seen
-        // LinkedHashMap preserves insertion order (audit log is DESC by created_at, so first entry = latest)
-        Map<UUID, ConsumerAccumulator> accumulators = new LinkedHashMap<>();
-        for (AuditLog call : allCalls) {
-            var userId = call.getUserId();
-            if (userId == null) continue; // anonymous/key-only calls have no userId
-
-            accumulators.compute(userId, (id, acc) -> {
-                if (acc == null) {
-                    return new ConsumerAccumulator(call.getCreatedAt(), call.getCreatedAt(), 1);
-                }
-                return new ConsumerAccumulator(
-                        // allCalls is DESC so first entry is latest, accumulate min for firstSeen
-                        acc.lastSeen().isBefore(call.getCreatedAt()) ? call.getCreatedAt() : acc.lastSeen(),
-                        acc.firstSeen().isAfter(call.getCreatedAt()) ? call.getCreatedAt() : acc.firstSeen(),
-                        acc.totalCalls() + 1
-                );
-            });
-        }
-
-        // Build summaries — enrich with user data
         List<ApiConsumerSummary> summaries = new ArrayList<>();
-        for (var entry : accumulators.entrySet()) {
-            UUID userId = entry.getKey();
-            ConsumerAccumulator acc = entry.getValue();
-            userQueryService.findById(userId).ifPresent(user ->
-                    summaries.add(new ApiConsumerSummary(
-                            userId,
-                            user.getMatricule(),
-                            user.getEmail(),
-                            user.getName(),
-                            user.getBatch(),
-                            user.getStatus().name(),
-                            acc.totalCalls(),
-                            acc.firstSeen(),
-                            acc.lastSeen()
-                    ))
-            );
+        for (Object[] row : rows.getContent()) {
+            UUID userId = row[0] instanceof UUID uuid ? uuid : UUID.fromString(row[0].toString());
+            long totalCalls = ((Number) row[1]).longValue();
+            Instant firstSeen = AuditLogUtils.toUtcInstant(row[2]);
+            Instant lastSeen = AuditLogUtils.toUtcInstant(row[3]);
+            userQueryService.findById(userId).ifPresent(user -> summaries.add(new ApiConsumerSummary(
+                    userId,
+                    user.getMatricule(),
+                    user.getEmail(),
+                    user.getName(),
+                    user.getBatch(),
+                    user.getStatus().name(),
+                    totalCalls,
+                    firstSeen,
+                    lastSeen
+            )));
         }
 
-        // Sort by lastSeen descending (most recently active first)
-        summaries.sort(Comparator.comparing(ApiConsumerSummary::lastSeen).reversed());
-
-        // Manual pagination
-        int total = summaries.size();
-        int from = (int) pageable.getOffset();
-        int to = Math.min(from + pageable.getPageSize(), total);
-        List<ApiConsumerSummary> page = (from >= total) ? List.of() : summaries.subList(from, to);
-
-        return new PageImpl<>(page, pageable, total);
+        return new PageImpl<>(summaries, pageable, rows.getTotalElements());
     }
-
-    private record ConsumerAccumulator(Instant lastSeen, Instant firstSeen, long totalCalls) {}
 }

@@ -2,6 +2,8 @@ package io.k48.fortyeightid.operator.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import io.k48.fortyeightid.audit.AuditLog;
@@ -62,14 +64,32 @@ class AdminTrafficServiceTest {
         when(operatorAccountRepository.findAll()).thenReturn(List.of(account));
         when(operatorMembershipRepository.findAllByOperatorAccountId(account.getId())).thenReturn(List.of());
 
-        var call1 = AuditLog.builder().action("API_KEY_USED").createdAt(Instant.now()).build();
-        var call2 = AuditLog.builder().action("API_KEY_USED").createdAt(Instant.now().minusSeconds(3600)).build();
-        when(auditLogRepository.findApiKeyUsageByKeyId(keyId.toString())).thenReturn(List.of(call1, call2));
+        var lastCall = Instant.now().minusSeconds(60);
+        when(auditLogRepository.summarizeApiKeyUsage(eq(keyId.toString()), any(Instant.class)))
+                .thenReturn(List.<Object[]>of(new Object[] {5L, 2L, lastCall}));
 
         var result = adminTrafficService.getAggregatedTraffic();
 
-        assertThat(result.accounts().get(0).apiKeyTraffic().totalCalls()).isEqualTo(2);
-        assertThat(result.accounts().get(0).apiKeyTraffic().last24h()).isEqualTo(2);
+        var traffic = result.accounts().get(0).apiKeyTraffic();
+        assertThat(traffic.totalCalls()).isEqualTo(5);
+        assertThat(traffic.last24h()).isEqualTo(2);
+        assertThat(traffic.lastCalledAt()).isEqualTo(lastCall);
+    }
+
+    @Test
+    void getAggregatedTraffic_membersWithoutActions_returnZeroAndNoLastAction() {
+        var account = OperatorAccount.builder()
+                .id(UUID.randomUUID()).name("Hub").ownedApiKeyId(null).build();
+        var member = OperatorMembership.builder().operatorAccountId(account.getId()).userId(UUID.randomUUID()).build();
+        when(operatorAccountRepository.findAll()).thenReturn(List.of(account));
+        when(operatorMembershipRepository.findAllByOperatorAccountId(account.getId())).thenReturn(List.of(member));
+        when(auditLogRepository.summarizeOperatorActions(eq(List.of(member.getUserId())), any(Instant.class)))
+                .thenReturn(List.<Object[]>of(new Object[] {0L, 0L, null}));
+
+        var activity = adminTrafficService.getAggregatedTraffic().accounts().get(0).memberActivity();
+
+        assertThat(activity.totalActions()).isZero();
+        assertThat(activity.lastActionAt()).isNull();
     }
 
     @Test

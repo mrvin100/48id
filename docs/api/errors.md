@@ -32,6 +32,7 @@ Example:
 | `RESET_TOKEN_INVALID` | Reset or activation token invalid | 400 |
 | `RESET_TOKEN_EXPIRED` | Reset or activation token expired | 400 |
 | `ACCESS_DENIED` | Authenticated user lacks permission | 403 |
+| `INVALID_ROLE` | Role does not exist or cannot be assigned directly (OPERATOR) | 400 |
 | `INVALID_STATUS_TRANSITION` | Requested account status change is not an allowed transition | 409 |
 | `INVALID_DATE_RANGE` | `from` is not before `to` | 400 |
 | `INVALID_PARAMETER` | A query parameter has a value that cannot be read, e.g. an unknown enum value | 400 |

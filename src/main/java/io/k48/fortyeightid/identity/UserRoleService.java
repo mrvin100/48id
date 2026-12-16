@@ -2,6 +2,7 @@ package io.k48.fortyeightid.identity;
 
 import io.k48.fortyeightid.identity.internal.RoleRepository;
 import io.k48.fortyeightid.identity.internal.UserRepository;
+import io.k48.fortyeightid.shared.exception.InvalidRoleException;
 import io.k48.fortyeightid.shared.exception.UserNotFoundException;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +23,7 @@ public class UserRoleService {
     @Transactional
     public User changeRole(UUID userId, String newRoleName) {
         if ("OPERATOR".equals(newRoleName)) {
-            throw new IllegalArgumentException(
+            throw new InvalidRoleException(
                     "OPERATOR role cannot be assigned directly. Use the operator account flow.");
         }
         var user = getUser(userId);
@@ -63,6 +64,6 @@ public class UserRoleService {
 
     private Role getRole(String name) {
         return roleRepository.findByName(name)
-                .orElseThrow(() -> new IllegalArgumentException("Role not found: " + name));
+                .orElseThrow(() -> new InvalidRoleException("Role not found: " + name));
     }
 }

@@ -48,10 +48,9 @@ class AdminTrafficService implements TrafficQueryPort {
         if (account.getOwnedApiKeyId() == null) {
             return new ApiKeyTraffic(0, 0, null);
         }
-        var calls = auditLogRepository.findApiKeyUsageByKeyId(account.getOwnedApiKeyId().toString());
-        long last24h = calls.stream().filter(a -> a.getCreatedAt().isAfter(cutoff)).count();
-        var lastCalledAt = calls.isEmpty() ? null : calls.get(0).getCreatedAt();
-        return new ApiKeyTraffic(calls.size(), last24h, lastCalledAt);
+        var row = auditLogRepository
+                .summarizeApiKeyUsage(account.getOwnedApiKeyId().toString(), cutoff).get(0);
+        return new ApiKeyTraffic(asLong(row[0]), asLong(row[1]), asInstant(row[2]));
     }
 
     private MemberActivity buildMemberActivity(OperatorAccount account, Instant cutoff) {
@@ -60,10 +59,16 @@ class AdminTrafficService implements TrafficQueryPort {
         if (memberIds.isEmpty()) {
             return new MemberActivity(0, 0, null);
         }
-        var actions = auditLogRepository.findOperatorActionsByUserIds(memberIds);
-        long last24h = actions.stream().filter(a -> a.getCreatedAt().isAfter(cutoff)).count();
-        var lastActionAt = actions.isEmpty() ? null : actions.get(0).getCreatedAt();
-        return new MemberActivity(actions.size(), last24h, lastActionAt);
+        var row = auditLogRepository.summarizeOperatorActions(memberIds, cutoff).get(0);
+        return new MemberActivity(asLong(row[0]), asLong(row[1]), asInstant(row[2]));
+    }
+
+    private static long asLong(Object value) {
+        return value == null ? 0L : ((Number) value).longValue();
+    }
+
+    private static Instant asInstant(Object value) {
+        return value == null ? null : AuditLogUtils.toUtcInstant(value);
     }
 
     // ── BE-12: detailed traffic for one account ───────────────────────────────

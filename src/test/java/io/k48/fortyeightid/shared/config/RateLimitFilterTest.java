@@ -17,7 +17,7 @@ class RateLimitFilterTest {
     @BeforeEach
     void setUp() {
         config = new RateLimitConfig();
-        filter = new RateLimitFilter(config, config.loginRateLimit(), config.forgotPasswordRateLimit(),
+        filter = new RateLimitFilter(new InMemoryRateLimitBucketStore(), config.loginRateLimit(), config.forgotPasswordRateLimit(),
                 config.globalIpRateLimit(), "/api/v1");
     }
 
@@ -74,6 +74,35 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void forwardedForHeaderDoesNotChangeTheClientAddress() throws Exception {
+        int lastStatus = 0;
+        for (int i = 0; i < 101; i++) {
+            var request = new MockHttpServletRequest("GET", "/api/v1/me");
+            request.setRemoteAddr("203.0.113.7");
+            request.addHeader("X-Forwarded-For", "198.51.100." + i);
+            var response = new MockHttpServletResponse();
+            filter.doFilter(request, response, new MockFilterChain());
+            lastStatus = response.getStatus();
+        }
+        assertThat(lastStatus).isEqualTo(429);
+    }
+
+    @Test
+    void storeOutageLetsTheRequestThrough() throws Exception {
+        RateLimitBucketStore failing = (key, configuration) -> {
+            throw new IllegalStateException("redis down");
+        };
+        var resilient = new RateLimitFilter(failing, config.loginRateLimit(), config.forgotPasswordRateLimit(),
+                config.globalIpRateLimit(), "/api/v1");
+        var response = new MockHttpServletResponse();
+        var chain = new MockFilterChain();
+        resilient.doFilter(login("{\"matricule\":\"K48-B1-5\"}", "10.0.4.1"), response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(chain.getRequest()).isNotNull();
+    }
+
+    @Test
     void malformedJsonFallsBackToTheIpLimitOnly() {
         assertThat(RateLimitFilter.extractMatricule("not json".getBytes(StandardCharsets.UTF_8))).isNull();
         assertThat(RateLimitFilter.extractMatricule("{\"matricule\":42}".getBytes(StandardCharsets.UTF_8))).isNull();
@@ -82,7 +111,7 @@ class RateLimitFilterTest {
 
     @Test
     void forgotPasswordUsesTheConfiguredPrefix() throws Exception {
-        var prefixed = new RateLimitFilter(config, config.loginRateLimit(), config.forgotPasswordRateLimit(),
+        var prefixed = new RateLimitFilter(new InMemoryRateLimitBucketStore(), config.loginRateLimit(), config.forgotPasswordRateLimit(),
                 config.globalIpRateLimit(), "/api/v2");
         int lastStatus = 0;
         for (int i = 0; i < 4; i++) {
