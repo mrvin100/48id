@@ -96,8 +96,15 @@ class AuthController {
         return ResponseEntity.ok(new ResetPasswordResponse("Password reset successful. Please log in with your new password."));
     }
 
+    /**
+     * Kept for activation links sent before Sprint 5; accounts are now activated by
+     * their first successful login.
+     */
+    @Deprecated
     @PostMapping("/activate-account")
-    @Operation(summary = "Activate account", description = "Activate a provisioned account using the activation token from email.")
+    @Operation(summary = "Activate account (deprecated)", deprecated = true,
+            description = "Deprecated: an account is now activated by its first successful login. "
+                    + "Still accepts activation tokens from links sent before that change.")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Account activated successfully", content = @Content(schema = @Schema(implementation = ActivateAccountResponse.class))),
         @ApiResponse(responseCode = "400", description = "Invalid or expired activation token"),

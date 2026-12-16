@@ -48,7 +48,6 @@ Public endpoint.
 
 - `400` validation failure
 - `401` invalid credentials
-- `401` `ACCOUNT_NOT_ACTIVATED`
 - `401` `ACCOUNT_SUSPENDED`
 - `401` `ACCOUNT_LOCKED`
 - `429` rate limit exceeded
@@ -218,9 +217,9 @@ Public endpoint.
 
 ---
 
-## `POST /api/v1/auth/activate-account`
+## `POST /api/v1/auth/activate-account` (deprecated)
 
-Activate a provisioned account using the activation token delivered by email.
+Deprecated: a provisioned account is now activated by its first successful `POST /auth/login`. This endpoint only accepts activation tokens from emails sent before that change, and will be removed once those have expired.
 
 ### Authentication
 

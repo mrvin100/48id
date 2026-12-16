@@ -11,9 +11,9 @@ Example:
   "type": "https://48id.k48.io/errors/account-disabled",
   "title": "Account Disabled",
   "status": 401,
-  "detail": "Your account is pending activation. Please activate it first.",
+  "detail": "Your account has been suspended. Contact K48 administration.",
   "timestamp": "2026-03-12T14:46:39Z",
-  "code": "ACCOUNT_NOT_ACTIVATED"
+  "code": "ACCOUNT_SUSPENDED"
 }
 ```
 
@@ -22,7 +22,6 @@ Example:
 | Code | Meaning | Typical status |
 |---|---|---:|
 | `INVALID_CREDENTIALS` | Matricule or password is invalid | 401 |
-| `ACCOUNT_NOT_ACTIVATED` | User must activate account before login | 401 |
 | `ACCOUNT_SUSPENDED` | User is suspended | 401 |
 | `ACCOUNT_LOCKED` | Too many failed attempts or lock condition | 401 |
 | `TOKEN_EXPIRED` | Access token expired | 401 |

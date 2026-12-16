@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Activate your K48 ID account</title>
+    <title>Your K48 ID account</title>
     <style>
         body { font-family: Arial, sans-serif; background: #f7f8fa; color: #172b4d; margin: 0; padding: 24px; }
         .card { max-width: 680px; margin: 0 auto; background: #ffffff; border: 1px solid #dfe1e6; border-radius: 12px; overflow: hidden; }
@@ -20,7 +20,7 @@
 <div class="card">
     <div class="header">
         <h1 style="margin:0;">Welcome to K48 ID</h1>
-        <p style="margin:8px 0 0;">Activate your account to start using the K48 ecosystem.</p>
+        <p style="margin:8px 0 0;">Your account is ready to use across the K48 ecosystem.</p>
     </div>
     <div class="content">
         <p>Hello {{userName}},</p>
@@ -33,13 +33,10 @@
             <code>{{temporaryPassword}}</code>
         </div>
 
-        <p>Before you can sign in, activate your account using the button below:</p>
-        <p><a class="button" href="{{activationUrl}}">Activate account</a></p>
-
-        <p>After activation, go to the login page and sign in with your matricule and temporary password. You will be required to change the temporary password on first login.</p>
+        <p>Sign in with your matricule and temporary password. Your account is activated on this first sign-in, and you will be asked to choose a new password.</p>
         <p><a class="button" href="{{loginUrl}}">Go to login</a></p>
 
-        <p class="muted">If the button does not work, copy and paste this link into your browser:<br>{{activationUrl}}</p>
+        <p class="muted">If the button does not work, copy and paste this link into your browser:<br>{{loginUrl}}</p>
     </div>
     <div class="footer">
         This is an automated security email from K48 ID. If you did not expect this account, contact K48 administration.

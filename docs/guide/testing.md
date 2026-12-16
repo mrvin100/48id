@@ -252,10 +252,10 @@ GitHub Actions workflow:
 private EmailPort emailService;
 
 @Test
-void sendActivationEmail_isCalled() {
+void sendWelcomeEmail_isCalled() {
     // ... test logic
-    verify(emailService).sendActivationEmail(
-        eq("user@k48.io"), anyString(), anyString(), anyString(), anyString()
+    verify(emailService).sendWelcomeEmail(
+        eq("user@k48.io"), anyString(), anyString(), anyString()
     );
 }
 ```

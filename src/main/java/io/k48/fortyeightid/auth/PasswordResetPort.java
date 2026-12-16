@@ -16,9 +16,8 @@ public interface PasswordResetPort {
     void initiatePasswordReset(User user);
 
     /**
-     * Generates an activation token, persists it, and dispatches
-     * the activation email asynchronously. All existing activation tokens
-     * for the user are invalidated first.
+     * Sends a newly provisioned user their matricule and temporary password.
+     * No activation link: the first successful login activates the account.
      */
-    void initiateActivation(User user, String temporaryPassword);
+    void sendWelcomeCredentials(User user, String temporaryPassword);
 }

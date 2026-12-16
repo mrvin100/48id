@@ -141,7 +141,6 @@ MAIL_SMTP_AUTH=true
 MAIL_SMTP_STARTTLS=true
 MAIL_FROM=no-reply@k48.io
 MAIL_LOGIN_URL=https://app.k48.io/login
-MAIL_ACTIVATION_URL=https://app.k48.io/activate
 MAIL_RESET_PASSWORD_URL=https://app.k48.io/reset-password
 ```
 

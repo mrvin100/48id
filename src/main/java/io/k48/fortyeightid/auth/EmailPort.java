@@ -7,9 +7,10 @@ package io.k48.fortyeightid.auth;
 public interface EmailPort {
 
     /**
-     * Sends an activation email with temporary password and activation link asynchronously.
+     * Sends the welcome email with matricule and temporary password asynchronously.
+     * The account is activated by the first successful login.
      */
-    void sendActivationEmail(String toEmail, String userName, String matricule, String temporaryPassword, String activationToken);
+    void sendWelcomeEmail(String toEmail, String userName, String matricule, String temporaryPassword);
 
     /**
      * Sends a password reset email with reset token asynchronously.

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.k48.fortyeightid.audit.AuditService;
@@ -68,14 +69,13 @@ class PasswordResetServiceTest {
     }
 
     @Test
-    void initiateActivation_createsActivationTokenAndSendsEmail() {
+    void sendWelcomeCredentials_sendsWelcomeEmailWithoutActivationToken() {
         var user = createUser(UUID.randomUUID(), UserStatus.PENDING_ACTIVATION);
 
-        passwordResetService.initiateActivation(user, "TempPassword123");
+        passwordResetService.sendWelcomeCredentials(user, "TempPassword123");
 
-        verify(passwordResetTokenRepository).deleteAllByUserIdAndPurpose(user.getId(), ResetTokenPurpose.ACCOUNT_ACTIVATION);
-        verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
-        verify(emailService).sendActivationEmail(eq(user.getEmail()), eq(user.getName()), eq(user.getMatricule()), eq("TempPassword123"), anyString());
+        verify(emailService).sendWelcomeEmail(user.getEmail(), user.getName(), user.getMatricule(), "TempPassword123");
+        verifyNoInteractions(passwordResetTokenRepository);
     }
 
     @Test

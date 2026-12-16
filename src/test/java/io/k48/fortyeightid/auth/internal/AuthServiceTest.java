@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -53,6 +54,9 @@ class AuthServiceTest {
 
     @Mock
     private PasswordPolicyService passwordPolicyService;
+
+    @Mock
+    private LoginAttemptService loginAttemptService;
 
     @InjectMocks
     private AuthService authService;
@@ -195,6 +199,46 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.changePassword(userId, request))
                 .isInstanceOf(io.k48.fortyeightid.shared.exception.NewPasswordSameAsCurrentException.class);
+    }
+
+    @Test
+    void login_shouldActivateAccount_whenPendingUserLogsInWithCorrectPassword() {
+        var user = createUser(UUID.randomUUID(), "hashed");
+        user.setStatus(UserStatus.PENDING_ACTIVATION);
+        when(userQueryService.findByMatricule("K48-B1-1")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("TempPass@123", "hashed")).thenReturn(true);
+
+        var response = authService.login(new LoginRequest("K48-B1-1", "TempPass@123"));
+
+        assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(response.user().status()).isEqualTo("ACTIVE");
+        verify(auditService).log(eq(user.getId()), eq("ACCOUNT_ACTIVATED"), any());
+        verify(auditService).log(eq(user.getId()), eq("LOGIN_SUCCESS"), any());
+    }
+
+    @Test
+    void login_shouldKeepAccountPending_whenPasswordIsWrong() {
+        var user = createUser(UUID.randomUUID(), "hashed");
+        user.setStatus(UserStatus.PENDING_ACTIVATION);
+        when(userQueryService.findByMatricule("K48-B1-1")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("K48-B1-1", "wrong")))
+                .isInstanceOf(BadCredentialsException.class);
+        assertThat(user.getStatus()).isEqualTo(UserStatus.PENDING_ACTIVATION);
+        verify(auditService, never()).log(any(), eq("ACCOUNT_ACTIVATED"), any());
+    }
+
+    @Test
+    void login_shouldNotLogActivation_whenAccountIsAlreadyActive() {
+        var user = createUser(UUID.randomUUID(), "hashed");
+        when(userQueryService.findByMatricule("K48-B1-1")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Secure@123", "hashed")).thenReturn(true);
+
+        authService.login(new LoginRequest("K48-B1-1", "Secure@123"));
+
+        assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        verify(auditService, never()).log(any(), eq("ACCOUNT_ACTIVATED"), any());
     }
 
     private User createUser(UUID id, String passwordHash) {

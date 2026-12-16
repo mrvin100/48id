@@ -67,7 +67,7 @@ Content-Type: application/json
 
 ### 2. Account Activation Flow
 
-New users are provisioned as `PENDING_ACTIVATION` and must activate their account before logging in.
+New users are provisioned as `PENDING_ACTIVATION`. Their first successful login activates the account; there is no activation link.
 
 ```mermaid
 sequenceDiagram
@@ -78,42 +78,22 @@ sequenceDiagram
     participant App
 
     Admin->>API: POST /admin/users/import (CSV)
-    API->>API: Create user (PENDING_ACTIVATION)
-    API->>API: Generate temp password + activation token
-    API->>Mail: Send activation email
-    Mail-->>User: Email with link + temp password
-    
-    User->>App: Click activation link
-    App->>API: POST /auth/activate-account
-    API->>API: Set status = ACTIVE
-    API-->>App: Account activated
-    
+    API->>API: Create user (PENDING_ACTIVATION) + temp password
+    API->>Mail: Send welcome email
+    Mail-->>User: Matricule + temp password + login link
+
     User->>App: Login with temp password
     App->>API: POST /auth/login
+    API->>API: Set status = ACTIVE, audit ACCOUNT_ACTIVATED
     API-->>App: requires_password_change=true
-    
+
     App->>User: Prompt for new password
     User->>App: Submit new password
     App->>API: POST /auth/change-password
     API-->>App: Password updated
 ```
 
-**Activation request:**
-```bash
-POST /api/v1/auth/activate-account
-Content-Type: application/json
-
-{
-  "token": "activation-token-from-email"
-}
-```
-
-**Response:**
-```json
-{
-  "message": "Account activated successfully. You can now log in with your temporary password and change it on first login."
-}
-```
+A wrong password leaves the account in `PENDING_ACTIVATION`. `POST /auth/activate-account` is deprecated: it only accepts activation tokens from emails sent before this flow existed.
 
 ### 3. Refresh Token Flow
 
@@ -252,13 +232,9 @@ Content-Type: application/json
 **Usage:** POST to `/auth/refresh` to get new access token  
 **Security:** Rotated on each use
 
-### Activation Token
+### Activation Token (deprecated)
 
-**Format:** UUID v4  
-**Lifetime:** 24 hours  
-**Storage:** Email link only  
-**Usage:** POST to `/auth/activate-account`  
-**Security:** Single-use, deleted after activation
+No longer issued: accounts are activated by their first successful login. Tokens already sent by email (24-hour lifetime, single-use) are still accepted by the deprecated `POST /auth/activate-account`.
 
 ### Reset Token
 
@@ -302,7 +278,7 @@ See [Integration Guide](integration.md) for details.
 | Status | Can Login? | Description |
 |--------|------------|-------------|
 | **ACTIVE** | ✅ Yes | Normal operational state |
-| **PENDING_ACTIVATION** | ❌ No | Awaiting account activation |
+| **PENDING_ACTIVATION** | ✅ Yes | Provisioned, never logged in; the first successful login activates it |
 | **SUSPENDED** | ❌ No | Administratively disabled |
 
 ## Security Features
@@ -395,11 +371,6 @@ Clients can use JWKS to **locally validate** JWT signatures without calling 48ID
 - Use user JWT tokens for server-to-server calls
 
 ## Troubleshooting
-
-### "ACCOUNT_NOT_ACTIVATED"
-
-**Cause:** User status is `PENDING_ACTIVATION`  
-**Solution:** User must click activation link in email
 
 ### "TOKEN_EXPIRED"
 

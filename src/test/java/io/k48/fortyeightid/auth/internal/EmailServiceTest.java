@@ -30,17 +30,15 @@ class EmailServiceTest {
     private ArgumentCaptor<MimeMessagePreparator> messageCaptor;
 
     @Test
-    void sendActivationEmail_sendsHtmlEmailWithTemplate() {
+    void sendWelcomeEmail_sendsHtmlEmailWithTemplate() {
         ReflectionTestUtils.setField(emailService, "fromAddress", "no-reply@48id.k48.io");
         ReflectionTestUtils.setField(emailService, "loginUrl", "http://localhost:3000/login");
-        ReflectionTestUtils.setField(emailService, "activationBaseUrl", "http://localhost:3000/activate-account");
 
-        emailService.sendActivationEmail(
+        emailService.sendWelcomeEmail(
                 "student@k48.io",
                 "Ama Owusu",
                 "K48-B1-1",
-                "TempPass123!",
-                "activation-token"
+                "TempPass123!"
         );
 
         verify(mailSender, times(1)).send(messageCaptor.capture());
@@ -48,44 +46,39 @@ class EmailServiceTest {
     }
 
     @Test
-    void sendActivationEmail_escapesHtmlInUserData() {
+    void sendWelcomeEmail_escapesHtmlInUserData() {
         ReflectionTestUtils.setField(emailService, "fromAddress", "no-reply@48id.k48.io");
         ReflectionTestUtils.setField(emailService, "loginUrl", "http://localhost:3000/login");
-        ReflectionTestUtils.setField(emailService, "activationBaseUrl", "http://localhost:3000/activate-account");
 
-        emailService.sendActivationEmail(
+        emailService.sendWelcomeEmail(
                 "student@k48.io",
                 "Ama <script>alert('xss')</script> Owusu",
                 "K48-B1-1",
-                "TempPass123!",
-                "activation-token"
+                "TempPass123!"
         );
 
         verify(mailSender, times(1)).send(any(MimeMessagePreparator.class));
     }
 
     @Test
-    void sendActivationEmail_usesConfiguredSender() {
+    void sendWelcomeEmail_usesConfiguredSender() {
         ReflectionTestUtils.setField(emailService, "fromAddress", "noreply@k48.io");
         ReflectionTestUtils.setField(emailService, "loginUrl", "http://localhost:3000/login");
-        ReflectionTestUtils.setField(emailService, "activationBaseUrl", "http://localhost:3000/activate-account");
 
-        emailService.sendActivationEmail(
+        emailService.sendWelcomeEmail(
                 "student@k48.io",
                 "Ama Owusu",
                 "K48-B1-1",
-                "TempPass123!",
-                "activation-token"
+                "TempPass123!"
         );
 
         verify(mailSender, times(1)).send(any(MimeMessagePreparator.class));
     }
 
     @Test
-    void sendActivationEmail_isAnnotatedWithAsync() throws NoSuchMethodException {
+    void sendWelcomeEmail_isAnnotatedWithAsync() throws NoSuchMethodException {
         var method = EmailService.class.getDeclaredMethod(
-                "sendActivationEmail",
-                String.class,
+                "sendWelcomeEmail",
                 String.class,
                 String.class,
                 String.class,
@@ -93,7 +86,7 @@ class EmailServiceTest {
         );
 
         assertThat(method.isAnnotationPresent(org.springframework.scheduling.annotation.Async.class))
-                .as("sendActivationEmail should be annotated with @Async")
+                .as("sendWelcomeEmail should be annotated with @Async")
                 .isTrue();
     }
 

@@ -71,7 +71,6 @@ services:
       MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
       MAIL_FROM: ${MAIL_FROM:-no-reply@48id.local}
       MAIL_LOGIN_URL: ${MAIL_LOGIN_URL:-http://localhost:3000/login}
-      MAIL_ACTIVATION_URL: ${MAIL_ACTIVATION_URL:-http://localhost:3000/activate-account}
       MAIL_RESET_PASSWORD_URL: ${MAIL_RESET_PASSWORD_URL:-http://localhost:3000/reset-password}
       JWT_ISSUER: ${JWT_ISSUER:-http://localhost:8080}
       JWT_ACCESS_TOKEN_EXPIRY: ${JWT_ACCESS_TOKEN_EXPIRY:-900}
