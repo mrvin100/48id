@@ -81,6 +81,25 @@ Any other change, including setting the current status again, returns `409 Confl
 
 ---
 
+### `PUT /api/v1/admin/users/{id}/role`
+
+Switch a user between `ADMIN` and `STUDENT`.
+
+```json
+{ "role": "ADMIN" }
+```
+
+The new role replaces the user's previous `ADMIN` or `STUDENT` role. `OPERATOR` is kept: it comes from owning an operator account and cannot be set or removed here. A role change is written to the audit log as `ROLE_CHANGED`; the user's current access token keeps the old role until it expires.
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `CANNOT_CHANGE_OWN_ROLE` | The admin targets their own account |
+| 400 | `CANNOT_PROMOTE_SUSPENDED_USER` | Promoting a suspended user to `ADMIN` |
+| 400 | `INVALID_ROLE` | Unknown role, or `OPERATOR` |
+| 404 | `USER_NOT_FOUND` | No user with this id |
+
+---
+
 ### `POST /api/v1/admin/users/{id}/reset-password`
 
 Force a password reset by sending reset email to user.
