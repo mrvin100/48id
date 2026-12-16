@@ -68,6 +68,23 @@ class OperatorAuditControllerTest {
     }
 
     @Test
+    void getAuditLog_shouldIncludeTheMembersMatriculeAndName() {
+        var entry = AuditLog.builder().id(UUID.randomUUID()).userId(memberId).action("OPERATOR_ACTION")
+                .createdAt(Instant.now()).build();
+        var member = User.builder().id(memberId).matricule("K48-B2-7").name("Grace Hopper")
+                .email("grace@k48.io").passwordHash("h").build();
+        when(auditLogRepository.search(any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(entry)));
+        when(userQueryService.findAllByIds(java.util.Set.of(memberId))).thenReturn(java.util.Map.of(memberId, member));
+
+        var row = operatorAuditController.getAuditLog(
+                accountId, null, null, null, null, null, null, null, PageRequest.of(0, 20), callerId)
+                .getBody().getContent().get(0);
+
+        assertThat(row.userMatricule()).isEqualTo("K48-B2-7");
+        assertThat(row.userName()).isEqualTo("Grace Hopper");
+    }
+
+    @Test
     void getAuditLog_shouldPassActionStatusAndPeriod() {
         var from = Instant.parse("2026-12-01T00:00:00Z");
         var to = Instant.parse("2026-12-02T00:00:00Z");

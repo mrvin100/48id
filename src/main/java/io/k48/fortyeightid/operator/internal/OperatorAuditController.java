@@ -8,7 +8,9 @@ import io.k48.fortyeightid.identity.User;
 import io.k48.fortyeightid.identity.UserQueryService;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -74,13 +76,25 @@ class OperatorAuditController {
 
         var filter = new AuditLogFilter(
                 action != null ? action : eventType, effectiveUserId, memberIds, from, to, status);
-        return ResponseEntity.ok(auditLogRepository.search(filter, pageable).map(this::toResponse));
+        return ResponseEntity.ok(withUsers(auditLogRepository.search(filter, pageable)));
     }
 
-    private OperatorAuditLogResponse toResponse(AuditLog audit) {
+    /** Maps a page of entries, resolving every user of the page in one query. */
+    private Page<OperatorAuditLogResponse> withUsers(Page<AuditLog> page) {
+        var userIds = page.getContent().stream()
+                .map(AuditLog::getUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        var users = userQueryService.findAllByIds(userIds);
+        return page.map(audit -> toResponse(audit, audit.getUserId() == null ? null : users.get(audit.getUserId())));
+    }
+
+    private OperatorAuditLogResponse toResponse(AuditLog audit, User user) {
         return new OperatorAuditLogResponse(
                 audit.getId(),
                 audit.getUserId(),
+                user != null ? user.getMatricule() : null,
+                user != null ? user.getName() : null,
                 audit.getAction(),
                 audit.getOutcome(),
                 audit.getIpAddress(),

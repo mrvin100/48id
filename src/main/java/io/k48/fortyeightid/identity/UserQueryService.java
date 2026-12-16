@@ -4,6 +4,9 @@ import io.k48.fortyeightid.identity.internal.UserRepository;
 import io.k48.fortyeightid.shared.exception.UserNotFoundException;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +29,16 @@ public class UserQueryService {
 
     public Optional<User> findById(UUID id) {
         return userRepository.findById(id);
+    }
+
+    /** Users with the given ids, keyed by id, in one query. Unknown ids are left out. */
+    public Map<UUID, User> findAllByIds(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        var users = new HashMap<UUID, User>();
+        userRepository.findAllById(ids).forEach(user -> users.put(user.getId(), user));
+        return users;
     }
 
     public Optional<User> findByEmail(String email) {
