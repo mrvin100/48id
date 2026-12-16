@@ -77,6 +77,24 @@ class AdminAuditControllerTest {
     }
 
     @Test
+    void getAuditLog_shouldResolveEveryUserOfThePageInOneQuery() {
+        var userId = UUID.randomUUID();
+        var user = User.builder().id(userId).matricule("K48-B1-3").name("Ada Lovelace")
+                .email("ada@k48.io").passwordHash("h").build();
+        when(auditLogRepository.search(any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(operatorAction(userId), operatorAction(userId), operatorAction(null))));
+        when(userQueryService.findAllByIds(java.util.Set.of(userId))).thenReturn(java.util.Map.of(userId, user));
+
+        var content = adminAuditController.getAuditLog(
+                null, null, null, null, null, null, null, PageRequest.of(0, 20)).getBody().getContent();
+
+        assertThat(content.get(0).userMatricule()).isEqualTo("K48-B1-3");
+        assertThat(content.get(0).userName()).isEqualTo("Ada Lovelace");
+        assertThat(content.get(2).userMatricule()).isNull();
+        verify(userQueryService).findAllByIds(java.util.Set.of(userId));
+    }
+
+    @Test
     void getAuditLog_shouldAcceptEventTypeAsActionAlias() {
         when(auditLogRepository.search(any(), any(Pageable.class))).thenReturn(Page.empty());
 

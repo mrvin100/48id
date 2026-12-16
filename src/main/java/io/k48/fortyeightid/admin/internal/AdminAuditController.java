@@ -8,7 +8,9 @@ import io.k48.fortyeightid.audit.AuditOutcome;
 import io.k48.fortyeightid.identity.User;
 import io.k48.fortyeightid.identity.UserQueryService;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -57,7 +59,7 @@ class AdminAuditController {
 
         var filter = new AuditLogFilter(
                 action != null ? action : eventType, effectiveUserId, null, from, to, status);
-        return ResponseEntity.ok(auditLogRepository.search(filter, pageable).map(this::toResponse));
+        return ResponseEntity.ok(withUsers(auditLogRepository.search(filter, pageable)));
     }
 
     @GetMapping("/login-history")
@@ -67,17 +69,25 @@ class AdminAuditController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @PageableDefault(size = 20) Pageable pageable) {
 
-        var auditPage = auditLogRepository.findLoginHistory(userId, from, to, pageable);
-
-        var responsePage = auditPage.map(this::toResponse);
-
-        return ResponseEntity.ok(responsePage);
+        return ResponseEntity.ok(withUsers(auditLogRepository.findLoginHistory(userId, from, to, pageable)));
     }
 
-    private AuditLogResponse toResponse(AuditLog audit) {
+    /** Maps a page of entries, resolving every user of the page in one query. */
+    private Page<AuditLogResponse> withUsers(Page<AuditLog> page) {
+        var userIds = page.getContent().stream()
+                .map(AuditLog::getUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        var users = userQueryService.findAllByIds(userIds);
+        return page.map(audit -> toResponse(audit, audit.getUserId() == null ? null : users.get(audit.getUserId())));
+    }
+
+    private AuditLogResponse toResponse(AuditLog audit, User user) {
         return new AuditLogResponse(
                 audit.getId(),
                 audit.getUserId(),
+                user != null ? user.getMatricule() : null,
+                user != null ? user.getName() : null,
                 audit.getAction(),
                 AuditLogUtils.detailsAsJson(audit),
                 audit.getOutcome(),

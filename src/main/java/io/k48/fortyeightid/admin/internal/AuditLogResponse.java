@@ -8,6 +8,8 @@ import java.util.UUID;
 record AuditLogResponse(
         UUID id,
         UUID userId,
+        String userMatricule,
+        String userName,
         String action,
         JsonNode details,
         AuditOutcome status,

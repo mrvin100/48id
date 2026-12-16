@@ -154,6 +154,8 @@ Retrieve paginated audit log, newest first.
       "id": "abc123",
       "action": "OPERATOR_ACTION",
       "userId": "bca4f2f6-...",
+      "userMatricule": "K48-B1-3",
+      "userName": "Ada Lovelace",
       "details": {
         "endpoint": "/api/v1/operator/users",
         "httpMethod": "GET",
@@ -171,6 +173,8 @@ Retrieve paginated audit log, newest first.
   "totalPages": 25
 }
 ```
+
+`userMatricule` and `userName` are resolved for the whole page in one query; both are `null` for system events or deleted users.
 
 ---
 

@@ -7,6 +7,8 @@ import java.util.UUID;
 record OperatorAuditLogResponse(
         UUID id,
         UUID userId,
+        String userMatricule,
+        String userName,
         String action,
         AuditOutcome status,
         String ipAddress,

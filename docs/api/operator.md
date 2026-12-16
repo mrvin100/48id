@@ -251,4 +251,4 @@ Returns one page of traffic history for an operator account, newest first. `page
 
 Returns the paginated audit log of the account's active members only.
 
-Query params: `page`, `size`, `sort`, `from`, `to`, `action` (or `eventType`), `userId`, `matricule`, `status` (`SUCCESS`, `FAILURE`, `ERROR`). Same meaning as on `GET /api/v1/admin/audit-log`; a user or matricule outside the account returns an empty page. Each entry carries its `status`.
+Query params: `page`, `size`, `sort`, `from`, `to`, `action` (or `eventType`), `userId`, `matricule`, `status` (`SUCCESS`, `FAILURE`, `ERROR`). Same meaning as on `GET /api/v1/admin/audit-log`; a user or matricule outside the account returns an empty page. Each entry carries its `status` and the member's `userMatricule` and `userName`.
