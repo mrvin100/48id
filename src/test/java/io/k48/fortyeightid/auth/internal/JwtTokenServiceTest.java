@@ -19,18 +19,19 @@ class JwtTokenServiceTest {
 
     private static JwtTokenService jwtTokenService;
     private static JwtTokenService expiredTokenService;
+    private static JwtConfig config;
 
     @BeforeAll
     static void setUp() throws Exception {
         var keyPair = generateKeyPair();
 
-        var config = new JwtConfig();
+        config = new JwtConfig();
         config.setIssuer("http://localhost:8080");
         config.setAccessTokenExpiry(900);
         config.setRefreshTokenExpiry(86400);
         config.setRsaPublicKey((RSAPublicKey) keyPair.getPublic());
         config.setRsaPrivateKey((RSAPrivateKey) keyPair.getPrivate());
-        jwtTokenService = new JwtTokenService(config);
+        jwtTokenService = new JwtTokenService(config, null);
 
         var shortLivedConfig = new JwtConfig();
         shortLivedConfig.setIssuer("http://localhost:8080");
@@ -38,7 +39,7 @@ class JwtTokenServiceTest {
         shortLivedConfig.setRefreshTokenExpiry(86400);
         shortLivedConfig.setRsaPublicKey((RSAPublicKey) keyPair.getPublic());
         shortLivedConfig.setRsaPrivateKey((RSAPrivateKey) keyPair.getPrivate());
-        expiredTokenService = new JwtTokenService(shortLivedConfig);
+        expiredTokenService = new JwtTokenService(shortLivedConfig, null);
     }
 
     private static KeyPair generateKeyPair() throws Exception {
@@ -98,6 +99,21 @@ class JwtTokenServiceTest {
 
         assertThatThrownBy(() -> jwtTokenService.validateToken(token))
                 .isInstanceOf(JwtTokenExpiredException.class);
+    }
+
+    @Test
+    void validateToken_refusesATokenIssuedBeforeTheUsersSessionsWereRevoked() {
+        var user = createUser();
+        var revocations = org.mockito.Mockito.mock(AccessTokenRevocationStore.class);
+        var service = new JwtTokenService(config, revocations);
+        var token = service.generateAccessToken(createPrincipal(), user);
+        org.mockito.Mockito.when(revocations.isRevoked(
+                org.mockito.ArgumentMatchers.eq(user.getId().toString()), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.validateToken(token))
+                .isInstanceOf(JwtSignatureException.class)
+                .hasMessageContaining("revoked");
     }
 
     @Test

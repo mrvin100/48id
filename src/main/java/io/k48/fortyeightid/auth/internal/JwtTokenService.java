@@ -33,9 +33,11 @@ public class JwtTokenService implements JwtValidationPort {
     private final JwtConfig jwtConfig;
     private final JwtEncoder jwtEncoder;
     private final JwtDecoder jwtDecoder;
+    private final AccessTokenRevocationStore revocations;
 
-    JwtTokenService(JwtConfig jwtConfig) {
+    JwtTokenService(JwtConfig jwtConfig, AccessTokenRevocationStore revocations) {
         this.jwtConfig = jwtConfig;
+        this.revocations = revocations;
 
         var rsaKey = new RSAKey.Builder(jwtConfig.getRsaPublicKey())
                 .privateKey(jwtConfig.getRsaPrivateKey())
@@ -71,6 +73,9 @@ public class JwtTokenService implements JwtValidationPort {
     public ValidatedJwt validateToken(String token) {
         try {
             Jwt jwt = jwtDecoder.decode(token);
+            if (revocations != null && revocations.isRevoked(jwt.getSubject(), jwt.getIssuedAt())) {
+                throw new JwtSignatureException("Token was revoked");
+            }
             return new SpringJwtWrapper(jwt);
         } catch (JwtValidationException ex) {
             if (ex.getErrors().stream().anyMatch(e ->

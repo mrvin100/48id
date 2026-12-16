@@ -222,7 +222,8 @@ Content-Type: application/json
 
 **Lifetime:** 15 minutes  
 **Storage:** Memory (not localStorage)  
-**Usage:** `Authorization: Bearer {token}` header
+**Usage:** `Authorization: Bearer {token}` header  
+**Revocation:** suspending or deleting an account, a password change and a password reset end every session at once. Access tokens issued before that moment are refused with `401`, without waiting for them to expire. A role change does not revoke tokens: the new role applies from the next login or refresh.
 
 ### Refresh Token
 

@@ -46,7 +46,7 @@ Retrieve paginated list of users with optional filtering.
 
 ### `PUT /api/v1/admin/users/{id}/status`
 
-Change user account status.
+Change user account status. Suspending an account ends its sessions at once: its refresh tokens are deleted and its current access tokens are refused from the next request.
 
 **Request body:**
 ```json
