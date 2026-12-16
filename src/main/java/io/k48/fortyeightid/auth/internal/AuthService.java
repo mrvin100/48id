@@ -1,5 +1,6 @@
 package io.k48.fortyeightid.auth.internal;
 
+import io.k48.fortyeightid.audit.AuditOutcome;
 import io.k48.fortyeightid.audit.AuditService;
 import io.k48.fortyeightid.auth.PasswordPolicyService;
 import io.k48.fortyeightid.identity.User;
@@ -57,12 +58,17 @@ class AuthService {
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             boolean locked = loginAttemptService.recordFailedAttempt(request.matricule());
+            auditService.log(user.getId(), "LOGIN_FAILED", Map.of(
+                    "userId", user.getId().toString(),
+                    "matricule", user.getMatricule(),
+                    "reason", "Wrong password"
+            ), AuditOutcome.FAILURE);
             if (locked) {
                 auditService.log(user.getId(), "ACCOUNT_LOCKED", Map.of(
                         "userId", user.getId().toString(),
                         "matricule", request.matricule(),
                         "reason", "Too many failed login attempts"
-                ));
+                ), AuditOutcome.FAILURE);
             }
             throw new BadCredentialsException("Matricule or password is incorrect.");
         }

@@ -2,26 +2,30 @@ package io.k48.fortyeightid.operator.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.k48.fortyeightid.audit.AuditLog;
+import io.k48.fortyeightid.audit.AuditLogFilter;
 import io.k48.fortyeightid.audit.AuditLogRepository;
+import io.k48.fortyeightid.audit.AuditOutcome;
+import io.k48.fortyeightid.identity.User;
+import io.k48.fortyeightid.identity.UserQueryService;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.ResponseEntity;
 
 @ExtendWith(MockitoExtension.class)
 class OperatorAuditControllerTest {
@@ -29,73 +33,75 @@ class OperatorAuditControllerTest {
     @Mock
     private AuditLogRepository auditLogRepository;
     @Mock
+    private UserQueryService userQueryService;
+    @Mock
     private OperatorAccountService operatorAccountService;
 
     @InjectMocks
     private OperatorAuditController operatorAuditController;
 
-    @Test
-    void getAuditLog_returnsPaginatedAuditLogs() {
-        // Given: Audit logs exist
-        var accountId = UUID.randomUUID();
-        var userId = UUID.randomUUID();
-        var callerId = userId.toString();
-        var membership = OperatorMembership.builder()
-                .userId(userId)
-                .status(OperatorMemberStatus.ACTIVE)
-                .build();
+    private final UUID accountId = UUID.randomUUID();
+    private final UUID memberId = UUID.randomUUID();
+    private final String callerId = memberId.toString();
 
-        var auditLog = AuditLog.builder()
-                .id(UUID.randomUUID())
-                .userId(userId)
-                .action("LOGIN_SUCCESS")
-                .ipAddress("192.168.1.1")
-                .userAgent("Mozilla/5.0")
-                .createdAt(Instant.now())
-                .build();
-
-        var page = new PageImpl<>(List.of(auditLog));
-        when(operatorAccountService.listMembers(accountId)).thenReturn(List.of(membership));
-        when(auditLogRepository.findWithFilters(any(), any(), any(), any(), any(Pageable.class)))
-                .thenReturn(page);
-
-        // When: Operator queries audit log
-        ResponseEntity<Page<OperatorAuditLogResponse>> response = operatorAuditController.getAuditLog(
-                accountId, userId, "LOGIN_SUCCESS", null, null, PageRequest.of(0, 20), callerId);
-
-        // Then: Returns paginated audit logs with 200 OK
-        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
-        assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().getContent()).hasSize(1);
-        assertThat(response.getBody().getContent().get(0).action()).isEqualTo("LOGIN_SUCCESS");
-        verify(auditLogRepository, times(1)).findWithFilters(
-                eq("LOGIN_SUCCESS"), eq(userId), any(), any(), any(Pageable.class));
+    @BeforeEach
+    void setUp() {
+        var active = OperatorMembership.builder().userId(memberId).status(OperatorMemberStatus.ACTIVE).build();
+        var pending = OperatorMembership.builder().userId(UUID.randomUUID()).status(OperatorMemberStatus.PENDING).build();
+        when(operatorAccountService.listMembers(accountId)).thenReturn(List.of(active, pending));
     }
 
     @Test
-    void getAuditLog_withNoFilters_returnsAllLogs() {
-        // Given: Audit logs exist with no filter applied
-        var accountId = UUID.randomUUID();
-        var callerId = UUID.randomUUID().toString();
-        var membership = OperatorMembership.builder()
-                .userId(UUID.randomUUID())
-                .status(OperatorMemberStatus.ACTIVE)
-                .build();
+    void getAuditLog_shouldScopeToActiveMembers_whenNoUserFilter() {
+        var entry = AuditLog.builder().id(UUID.randomUUID()).userId(memberId).action("LOGIN_SUCCESS")
+                .createdAt(Instant.now()).build();
+        when(auditLogRepository.search(any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(entry)));
 
-        var page = new PageImpl<>(List.of(
-                AuditLog.builder().id(UUID.randomUUID()).action("LOGIN_SUCCESS").createdAt(Instant.now()).build(),
-                AuditLog.builder().id(UUID.randomUUID()).action("PASSWORD_RESET").createdAt(Instant.now()).build()
-        ));
-        when(operatorAccountService.listMembers(accountId)).thenReturn(List.of(membership));
-        when(auditLogRepository.findWithFilters(any(), any(), any(), any(), any(Pageable.class)))
-                .thenReturn(page);
+        var response = operatorAuditController.getAuditLog(
+                accountId, null, null, null, null, null, null, null, PageRequest.of(0, 20), callerId);
 
-        // When: Operator queries without filters
-        ResponseEntity<Page<OperatorAuditLogResponse>> response = operatorAuditController.getAuditLog(
-                accountId, null, null, null, null, PageRequest.of(0, 20), callerId);
+        var captor = ArgumentCaptor.forClass(AuditLogFilter.class);
+        verify(auditLogRepository).search(captor.capture(), any(Pageable.class));
+        assertThat(captor.getValue().scopeUserIds()).containsExactly(memberId);
+        assertThat(response.getBody().getContent()).hasSize(1);
+        assertThat(response.getBody().getContent().get(0).status()).isEqualTo(AuditOutcome.SUCCESS);
+    }
 
-        // Then: Returns all logs
-        assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().getContent()).hasSize(2);
+    @Test
+    void getAuditLog_shouldPassActionStatusAndPeriod() {
+        var from = Instant.parse("2026-12-01T00:00:00Z");
+        var to = Instant.parse("2026-12-02T00:00:00Z");
+        when(auditLogRepository.search(any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+
+        operatorAuditController.getAuditLog(accountId, memberId, null, "OPERATOR_ACTION", null,
+                AuditOutcome.ERROR, from, to, PageRequest.of(0, 20), callerId);
+
+        var captor = ArgumentCaptor.forClass(AuditLogFilter.class);
+        verify(auditLogRepository).search(captor.capture(), any(Pageable.class));
+        assertThat(captor.getValue()).isEqualTo(
+                new AuditLogFilter("OPERATOR_ACTION", memberId, List.of(memberId), from, to, AuditOutcome.ERROR));
+    }
+
+    @Test
+    void getAuditLog_shouldReturnEmptyPage_whenUserIsNotAMember() {
+        var response = operatorAuditController.getAuditLog(
+                accountId, UUID.randomUUID(), null, null, null, null, null, null, PageRequest.of(0, 20), callerId);
+
+        assertThat(response.getBody().getContent()).isEmpty();
+        verify(auditLogRepository, never()).search(any(), any());
+    }
+
+    @Test
+    void getAuditLog_shouldFilterByMatriculeWithinTheAccount() {
+        var member = User.builder().id(memberId).matricule("K48-B1-3").build();
+        when(userQueryService.findByMatricule("K48-B1-3")).thenReturn(Optional.of(member));
+        when(auditLogRepository.search(any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+
+        operatorAuditController.getAuditLog(
+                accountId, null, "K48-B1-3", null, null, null, null, null, PageRequest.of(0, 20), callerId);
+
+        var captor = ArgumentCaptor.forClass(AuditLogFilter.class);
+        verify(auditLogRepository).search(captor.capture(), any(Pageable.class));
+        assertThat(captor.getValue().userId()).isEqualTo(memberId);
     }
 }

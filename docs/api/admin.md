@@ -133,9 +133,18 @@ Import users from CSV file. Multipart form with `file` parameter.
 
 ### `GET /api/v1/admin/audit-log`
 
-Retrieve paginated audit log.
+Retrieve paginated audit log, newest first.
 
-**Query parameters:** `page`, `size`, `sort`, `startDate`, `endDate`, `action`
+**Query parameters** (all optional):
+
+| Parameter | Description |
+|---|---|
+| `page`, `size`, `sort` | Pagination (default size 20, sorted by `createdAt` descending) |
+| `from`, `to` | ISO-8601 instants bounding the event time |
+| `action` | Exact action, e.g. `OPERATOR_ACTION`, `LOGIN_FAILED` (`eventType` is still accepted) |
+| `userId` | UUID of the user who performed the action |
+| `matricule` | Matricule of that user; unknown or not matching `userId` returns an empty page |
+| `status` | `SUCCESS`, `FAILURE` (expected refusal, e.g. wrong password) or `ERROR` (unexpected server error) |
 
 **Response `200`:**
 ```json
@@ -143,9 +152,16 @@ Retrieve paginated audit log.
   "content": [
     {
       "id": "abc123",
-      "action": "USER_CREATED",
+      "action": "OPERATOR_ACTION",
       "userId": "bca4f2f6-...",
-      "details": "{}",
+      "details": {
+        "endpoint": "/api/v1/operator/users",
+        "httpMethod": "GET",
+        "userId": "bca4f2f6-...",
+        "matricule": "K48-B1-3",
+        "timestamp": "2026-03-12T14:46:39Z"
+      },
+      "status": "SUCCESS",
       "ipAddress": "192.168.1.1",
       "userAgent": "Mozilla/5.0...",
       "timestamp": "2026-03-12T14:46:39Z"

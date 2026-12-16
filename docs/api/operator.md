@@ -223,6 +223,6 @@ Returns traffic data for a specific operator account.
 
 ### `GET /api/v1/operator/audit-log?accountId=`
 
-Returns paginated audit log scoped to the operator account.
+Returns the paginated audit log of the account's active members only.
 
-Query params: `page`, `size`, `sort`, `startDate`, `endDate`, `action`
+Query params: `page`, `size`, `sort`, `from`, `to`, `action` (or `eventType`), `userId`, `matricule`, `status` (`SUCCESS`, `FAILURE`, `ERROR`). Same meaning as on `GET /api/v1/admin/audit-log`; a user or matricule outside the account returns an empty page. Each entry carries its `status`.

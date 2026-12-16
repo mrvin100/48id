@@ -1,6 +1,7 @@
 package io.k48.fortyeightid.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -61,7 +62,7 @@ class AuditContextAspectTest {
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
-        verify(auditService).log(eq(userId), eq("OPERATOR_ACTION"), captor.capture());
+        verify(auditService).log(eq(userId), eq("OPERATOR_ACTION"), captor.capture(), eq(AuditOutcome.SUCCESS));
 
         var details = captor.getValue();
         assertThat(details).containsEntry("endpoint", "/api/v1/operator/users");
@@ -69,6 +70,28 @@ class AuditContextAspectTest {
         assertThat(details).containsEntry("userId", userId.toString());
         assertThat(details).containsEntry("matricule", "K48-B1-3");
         assertThat(details).containsKey("timestamp");
+    }
+
+    @Test
+    void operatorPrincipal_recordsFailure_whenBusinessRuleRefusesTheCall() throws Throwable {
+        var userId = UUID.randomUUID();
+        setOperatorAuthentication(userId, "K48-B1-3");
+        when(joinPoint.proceed()).thenThrow(
+                new io.k48.fortyeightid.shared.exception.OperatorOwnershipRequiredException("Only the OWNER can perform this action"));
+
+        assertThatThrownBy(() -> aspect.captureOperatorAction(joinPoint))
+                .isInstanceOf(io.k48.fortyeightid.shared.exception.OperatorOwnershipRequiredException.class);
+        verify(auditService).log(eq(userId), eq("OPERATOR_ACTION"), any(), eq(AuditOutcome.FAILURE));
+    }
+
+    @Test
+    void operatorPrincipal_recordsError_whenCallFailsUnexpectedly() throws Throwable {
+        var userId = UUID.randomUUID();
+        setOperatorAuthentication(userId, "K48-B1-3");
+        when(joinPoint.proceed()).thenThrow(new NullPointerException("boom"));
+
+        assertThatThrownBy(() -> aspect.captureOperatorAction(joinPoint)).isInstanceOf(NullPointerException.class);
+        verify(auditService).log(eq(userId), eq("OPERATOR_ACTION"), any(), eq(AuditOutcome.ERROR));
     }
 
     @Test
@@ -80,7 +103,7 @@ class AuditContextAspectTest {
 
         aspect.captureOperatorAction(joinPoint);
 
-        verify(auditService, never()).log(any(), eq("OPERATOR_ACTION"), any());
+        verify(auditService, never()).log(any(), eq("OPERATOR_ACTION"), any(), any(AuditOutcome.class));
     }
 
     @Test
@@ -92,13 +115,13 @@ class AuditContextAspectTest {
 
         aspect.captureOperatorAction(joinPoint);
 
-        verify(auditService, never()).log(any(), eq("OPERATOR_ACTION"), any());
+        verify(auditService, never()).log(any(), eq("OPERATOR_ACTION"), any(), any(AuditOutcome.class));
     }
 
     @Test
     void noAuthentication_doesNotEmitOperatorAction() throws Throwable {
         aspect.captureOperatorAction(joinPoint);
-        verify(auditService, never()).log(any(), eq("OPERATOR_ACTION"), any());
+        verify(auditService, never()).log(any(), eq("OPERATOR_ACTION"), any(), any(AuditOutcome.class));
     }
 
     @Test
@@ -114,7 +137,7 @@ class AuditContextAspectTest {
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
-        verify(auditService).log(eq(userId), eq("OPERATOR_ACTION"), captor.capture());
+        verify(auditService).log(eq(userId), eq("OPERATOR_ACTION"), captor.capture(), eq(AuditOutcome.SUCCESS));
         assertThat(captor.getValue()).containsEntry("matricule", "unknown");
     }
 

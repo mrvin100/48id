@@ -2,6 +2,8 @@ package io.k48.fortyeightid.audit;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -42,6 +44,11 @@ public class AuditLog {
 
     @Column(name = "user_agent", length = 255)
     private String userAgent;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    @Builder.Default
+    private AuditOutcome outcome = AuditOutcome.SUCCESS;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     @Builder.Default

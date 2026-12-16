@@ -11,6 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.k48.fortyeightid.audit.AuditOutcome;
 import io.k48.fortyeightid.audit.AuditService;
 import io.k48.fortyeightid.auth.PasswordPolicyService;
 import io.k48.fortyeightid.identity.Role;
@@ -227,6 +228,7 @@ class AuthServiceTest {
                 .isInstanceOf(BadCredentialsException.class);
         assertThat(user.getStatus()).isEqualTo(UserStatus.PENDING_ACTIVATION);
         verify(auditService, never()).log(any(), eq("ACCOUNT_ACTIVATED"), any());
+        verify(auditService).log(eq(user.getId()), eq("LOGIN_FAILED"), any(), eq(AuditOutcome.FAILURE));
     }
 
     @Test
