@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Map;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,6 +15,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 public class ApiKeyAuthFilter extends OncePerRequestFilter {
+
+    /**
+     * Request attribute holding the id of the 48ID user an API call was about. The identity
+     * routes set it once they have found the user, and the API_KEY_USED entry records it, so
+     * an operator account can list the people its application looked up.
+     */
+    public static final String SUBJECT_USER_ATTRIBUTE = ApiKeyAuthFilter.class.getName() + ".subjectUser";
 
     private static final Logger log = LoggerFactory.getLogger(ApiKeyAuthFilter.class);
     private static final String API_KEY_HEADER = "X-API-Key";
@@ -65,11 +73,16 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
         SecurityContextHolder.getContext().setAuthentication(authentication);
         apiKeyService.updateLastUsed(key);
 
-        auditService.log(null, "API_KEY_USED", Map.of(
-                "appName", key.getAppName(),
-                "keyId", key.getId().toString()));
-
-        filterChain.doFilter(request, response);
+        try {
+            filterChain.doFilter(request, response);
+        } finally {
+            var subject = request.getAttribute(SUBJECT_USER_ATTRIBUTE);
+            auditService.log(subject instanceof UUID userId ? userId : null, "API_KEY_USED", Map.of(
+                    "appName", key.getAppName(),
+                    "keyId", key.getId().toString(),
+                    "endpoint", request.getRequestURI(),
+                    "httpMethod", request.getMethod()));
+        }
     }
 
     private void writeForbidden(HttpServletResponse response, String error, String message) throws IOException {

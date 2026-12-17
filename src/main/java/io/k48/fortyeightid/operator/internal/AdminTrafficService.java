@@ -100,7 +100,8 @@ class AdminTrafficService implements TrafficQueryPort {
                     .findOperatorActionsByUserIdsPaged(memberIds, pageable)
                     .map(a -> new MemberAction(a.getUserId(),
                             matriculeByUserId.getOrDefault(a.getUserId(), "unknown"),
-                            a.getAction(), AuditLogUtils.extractField(a, "endpoint"), a.getCreatedAt()));
+                            a.getAction(), AuditLogUtils.extractField(a, "endpoint"),
+                            AuditLogUtils.extractHttpMethod(a), a.getCreatedAt()));
         }
 
         return new AccountTrafficView(account.getId(), account.getName(), apiKeyCalls, memberActions);

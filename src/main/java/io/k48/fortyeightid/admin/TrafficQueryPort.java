@@ -33,5 +33,6 @@ public interface TrafficQueryPort {
 
     record ApiKeyCall(Instant timestamp, String ip, String endpoint, String method) {}
 
-    record MemberAction(UUID userId, String matricule, String action, String endpoint, Instant timestamp) {}
+    record MemberAction(UUID userId, String matricule, String action, String endpoint, String method,
+            Instant timestamp) {}
 }

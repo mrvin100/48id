@@ -41,7 +41,7 @@ class AuditContextAspectTest {
 
     @BeforeEach
     void setUp() throws Throwable {
-        request = new MockHttpServletRequest("GET", "/api/v1/operator/users");
+        request = new MockHttpServletRequest("POST", "/api/v1/operator/api-keys");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         joinPoint = mock(ProceedingJoinPoint.class);
         when(joinPoint.proceed()).thenReturn(null);
@@ -65,8 +65,8 @@ class AuditContextAspectTest {
         verify(auditService).log(eq(userId), eq("OPERATOR_ACTION"), captor.capture(), eq(AuditOutcome.SUCCESS));
 
         var details = captor.getValue();
-        assertThat(details).containsEntry("endpoint", "/api/v1/operator/users");
-        assertThat(details).containsEntry("httpMethod", "GET");
+        assertThat(details).containsEntry("endpoint", "/api/v1/operator/api-keys");
+        assertThat(details).containsEntry("httpMethod", "POST");
         assertThat(details).containsEntry("userId", userId.toString());
         assertThat(details).containsEntry("matricule", "K48-B1-3");
         assertThat(details).containsKey("timestamp");
@@ -92,6 +92,39 @@ class AuditContextAspectTest {
 
         assertThatThrownBy(() -> aspect.captureOperatorAction(joinPoint)).isInstanceOf(NullPointerException.class);
         verify(auditService).log(eq(userId), eq("OPERATOR_ACTION"), any(), eq(AuditOutcome.ERROR));
+    }
+
+    @Test
+    void operatorPrincipal_readingAnOperatorPage_isNotRecorded() throws Throwable {
+        setOperatorAuthentication(UUID.randomUUID(), "K48-B1-3");
+        request.setMethod("GET");
+        request.setRequestURI("/api/v1/operator/traffic");
+
+        aspect.captureOperatorAction(joinPoint);
+
+        verify(auditService, never()).log(any(), eq("OPERATOR_ACTION"), any(), any(AuditOutcome.class));
+    }
+
+    @Test
+    void operatorPrincipal_usingAStudentRoute_isNotRecorded() throws Throwable {
+        setOperatorAuthentication(UUID.randomUUID(), "K48-B1-3");
+        request.setRequestURI("/api/v1/auth/logout");
+
+        aspect.captureOperatorAction(joinPoint);
+
+        verify(auditService, never()).log(any(), eq("OPERATOR_ACTION"), any(), any(AuditOutcome.class));
+    }
+
+    @Test
+    void operatorPrincipal_removingAMember_isRecorded() throws Throwable {
+        var userId = UUID.randomUUID();
+        setOperatorAuthentication(userId, "K48-B1-3");
+        request.setMethod("DELETE");
+        request.setRequestURI("/api/v1/operator/accounts/a1/members/m1");
+
+        aspect.captureOperatorAction(joinPoint);
+
+        verify(auditService).log(eq(userId), eq("OPERATOR_ACTION"), any(), eq(AuditOutcome.SUCCESS));
     }
 
     @Test

@@ -177,8 +177,8 @@ Retrieve paginated audit log, newest first.
       "userMatricule": "K48-B1-3",
       "userName": "Ada Lovelace",
       "details": {
-        "endpoint": "/api/v1/operator/users",
-        "httpMethod": "GET",
+        "endpoint": "/api/v1/operator/api-keys/rotate",
+        "httpMethod": "PUT",
         "userId": "bca4f2f6-...",
         "matricule": "K48-B1-3",
         "timestamp": "2026-03-12T14:46:39Z"

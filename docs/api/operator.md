@@ -240,6 +240,8 @@ Figures for one operator account. The caller must be an active member. Nothing h
 
 Returns one page of traffic history for an operator account, newest first. `page`, `size` and `sort` apply to both lists. `totalInWindow` is the number of calls made with the key in the same UTC hour.
 
+`memberActions` lists the changes members made to the account: `POST`, `PUT`, `PATCH` and `DELETE` calls on `/operator/` routes, including refused attempts. Reading a page is not recorded, and neither are sign-in, sign-out, password or profile changes, which have their own audit events.
+
 **Response `200`:**
 ```json
 {
@@ -254,7 +256,7 @@ Returns one page of traffic history for an operator account, newest first. `page
   },
   "memberActions": {
     "content": [
-      { "userId": "uuid", "matricule": "K48-B1-3", "action": "OPERATOR_ACTION", "endpoint": "...", "timestamp": "..." }
+      { "userId": "uuid", "matricule": "K48-B1-3", "action": "OPERATOR_ACTION", "endpoint": "/api/v1/operator/api-keys/rotate", "method": "PUT", "timestamp": "..." }
     ],
     "totalElements": 35,
     "totalPages": 2,
