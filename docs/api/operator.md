@@ -256,7 +256,7 @@ Returns one page of traffic history for an operator account, newest first. `page
   },
   "memberActions": {
     "content": [
-      { "userId": "uuid", "matricule": "K48-B1-3", "action": "OPERATOR_ACTION", "endpoint": "/api/v1/operator/api-keys/rotate", "timestamp": "..." }
+      { "userId": "uuid", "matricule": "K48-B1-3", "action": "OPERATOR_ACTION", "endpoint": "/api/v1/operator/api-keys/rotate", "method": "PUT", "timestamp": "..." }
     ],
     "totalElements": 35,
     "totalPages": 2,
