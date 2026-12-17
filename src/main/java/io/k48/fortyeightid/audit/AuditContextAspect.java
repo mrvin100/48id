@@ -3,7 +3,9 @@ package io.k48.fortyeightid.audit;
 import io.k48.fortyeightid.shared.JwtAuthenticationDetails;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +22,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * AOP aspect that automatically captures audit events from annotated methods,
- * and emits OPERATOR_ACTION for every ROLE_OPERATOR controller invocation.
+ * and emits OPERATOR_ACTION for the changes an operator makes to an operator account.
  */
 @Aspect
 @Component
@@ -45,8 +47,15 @@ public class AuditContextAspect {
         return result;
     }
 
+    /** HTTP methods that only read: an operator reading pages of its account is not audited. */
+    private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS");
+
     /**
-     * Emits OPERATOR_ACTION for every @RestController method called by a ROLE_OPERATOR principal.
+     * Emits OPERATOR_ACTION when a ROLE_OPERATOR principal calls an operator route
+     * ({@code /operator/...}) that changes something: POST, PUT, PATCH or DELETE.
+     * Reads, and the routes an operator also uses as a student (sign-in, profile, sign-out),
+     * are left out: they have their own events or change nothing, and recording them buried
+     * the actions that matter.
      * A call that throws is recorded too: FAILURE for an expected refusal (a 48ID business
      * exception or a Spring Security denial), ERROR for anything else. The exception is rethrown.
      */
@@ -75,6 +84,7 @@ public class AuditContextAspect {
         if (!(requestAttributes instanceof ServletRequestAttributes servletAttrs)) return;
 
         HttpServletRequest request = servletAttrs.getRequest();
+        if (!isOperatorChange(request)) return;
 
         UUID userId;
         try {
@@ -95,6 +105,11 @@ public class AuditContextAspect {
                 "userId", userId.toString(),
                 "matricule", matricule,
                 "timestamp", Instant.now().toString()), outcome);
+    }
+
+    private static boolean isOperatorChange(HttpServletRequest request) {
+        return !READ_METHODS.contains(request.getMethod().toUpperCase(Locale.ROOT))
+                && request.getRequestURI().contains("/operator/");
     }
 
     private static boolean isExpectedRefusal(Throwable ex) {
