@@ -123,4 +123,27 @@ class RateLimitFilterTest {
         }
         assertThat(lastStatus).isEqualTo(429);
     }
+
+    @Test
+    void signInPageFormSharesTheLoginLimitAndRedirectsWithAMessage() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            var allowed = new MockHttpServletRequest("POST", "/login");
+            allowed.setRemoteAddr("10.0.9." + i);
+            allowed.setParameter("matricule", "K48-B1-7");
+            var response = new MockHttpServletResponse();
+            filter.doFilter(allowed, response, new MockFilterChain());
+            assertThat(response.getStatus()).isEqualTo(200);
+        }
+
+        var blocked = new MockHttpServletRequest("POST", "/login");
+        blocked.setRemoteAddr("10.0.9.9");
+        blocked.setParameter("matricule", " k48-b1-7 ");
+        var response = new MockHttpServletResponse();
+        var chain = new MockFilterChain();
+        filter.doFilter(blocked, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(303);
+        assertThat(response.getHeader("Location")).isEqualTo("/login?error=too_many_attempts");
+        assertThat(chain.getRequest()).isNull();
+    }
 }
