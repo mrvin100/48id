@@ -280,9 +280,9 @@ Migrations run automatically on application startup.
 - **Purpose:** Transactional emails
 - **Use cases:** Account activation, password reset
 
-### Springdoc OpenAPI
-- **Purpose:** Interactive API documentation
-- **Access:** `/api/v1/docs` (Swagger UI)
+### Springdoc OpenAPI and Scalar
+- **Purpose:** Interactive API reference for applications that integrate with 48ID
+- **Access:** `/api/v1/docs` (Scalar), built from `/api-docs/integration` and, outside production, `/api-docs/operations`
 
 ## Deployment Architecture
 

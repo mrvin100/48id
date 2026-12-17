@@ -84,5 +84,6 @@ Response headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Res
 
 ## Interactive Docs
 
-- Swagger UI: `http://localhost:8080/api/v1/docs`
-- OpenAPI JSON: `http://localhost:8080/api-docs`
+- API reference (Scalar): `http://localhost:8080/api/v1/docs`
+- OpenAPI JSON for integrators: `http://localhost:8080/api-docs/integration`
+- OpenAPI JSON for admin and operator routes (not in production): `http://localhost:8080/api-docs/operations`
