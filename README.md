@@ -259,9 +259,9 @@ This repository implements the **MVP scope** of 48ID:
 ✅ API key management  
 ✅ Audit logging  
 ✅ Public identity endpoints for integration  
+✅ OpenID Connect sign-in for first-party apps (authorization code + PKCE)  
 
 **Future roadmap:**
-- OAuth 2.0 / OpenID Connect support
 - Social login providers
 - Multi-factor authentication (MFA)
 - SCIM provisioning

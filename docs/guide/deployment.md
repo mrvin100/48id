@@ -146,6 +146,18 @@ MAIL_LOGIN_URL=https://app.k48.io/login
 MAIL_RESET_PASSWORD_URL=https://app.k48.io/reset-password
 ```
 
+#### OpenID Connect sign-in (48hub)
+```env
+OIDC_HUB_CLIENT_ID=48hub
+OIDC_HUB_CLIENT_SECRET=<long random value, also set in 48hub>
+OIDC_HUB_REDIRECT_URIS=https://hub.k48.io/api/auth/callback
+OIDC_HUB_POST_LOGOUT_REDIRECT_URIS=https://hub.k48.io/
+OIDC_PORTAL_URL=https://app.k48.io/login
+SIGN_IN_SESSION_TIMEOUT=1h
+```
+
+48hub is registered only when its id, secret and redirect URI are all set. Redirect URIs must match 48hub's callback exactly (several are separated by commas). The sign-in page keeps a short session in Redis (`48ID_SESSION` cookie, HTTPS only in production); `OIDC_PORTAL_URL` is where people go to replace a temporary password. Generate the secret with `openssl rand -base64 32`.
+
 #### Platform
 ```env
 SERVER_PORT=8080
