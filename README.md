@@ -142,7 +142,7 @@ This starts:
 ### 4. Verify it's working
 
 - **API:** http://localhost:8080/api/v1
-- **Swagger UI:** http://localhost:8080/api/v1/docs
+- **API reference:** http://localhost:8080/api/v1/docs
 - **Health:** http://localhost:8080/actuator/health
 - **JWKS:** http://localhost:8080/.well-known/jwks.json
 - **Email Testing:** http://localhost:8025 (Mailpit Web UI)
@@ -209,7 +209,7 @@ curl -X POST http://localhost:8080/api/v1/auth/verify-token \
 - **Database:** PostgreSQL 17 + Flyway migrations
 - **Cache:** Redis
 - **Auth:** JWT (RS256), refresh tokens, API keys
-- **API Docs:** Springdoc OpenAPI (Swagger UI)
+- **API Docs:** Springdoc OpenAPI with a Scalar API reference
 - **Testing:** JUnit 5, Mockito, Testcontainers
 - **Build:** Gradle, Docker
 

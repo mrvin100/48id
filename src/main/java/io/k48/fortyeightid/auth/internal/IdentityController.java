@@ -2,6 +2,9 @@ package io.k48.fortyeightid.auth.internal;
 
 import io.k48.fortyeightid.identity.UserQueryService;
 import io.k48.fortyeightid.identity.UserStatus;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Identity checks", description = "Server-to-server checks for applications that hold a 48ID API key (X-API-Key header)")
+@SecurityRequirement(name = "api-key")
 @RestController
 @RequestMapping("${fortyeightid.api.prefix}")
 @RequiredArgsConstructor
@@ -23,6 +28,7 @@ class IdentityController {
     private final JwtTokenService jwtTokenService;
     private final UserQueryService userQueryService;
 
+    @Operation(summary = "Verify an access token", description = "Checks a 48ID access token and returns the user it belongs to, or the reason it is not valid (TOKEN_EXPIRED, TOKEN_INVALID, ACCOUNT_SUSPENDED, USER_NOT_FOUND).")
     @PostMapping("/auth/verify-token")
     @PreAuthorize("hasRole('API_CLIENT')")
     ResponseEntity<VerifyTokenResponse> verifyToken(@Valid @RequestBody VerifyTokenRequest request) {
@@ -57,6 +63,7 @@ class IdentityController {
         }
     }
 
+    @Operation(summary = "Get a public identity", description = "Returns the public identity of a user by id: matricule, name, batch, specialization and whether the profile is complete.")
     @GetMapping("/users/{id}/identity")
     @PreAuthorize("hasRole('API_CLIENT')")
     ResponseEntity<PublicIdentityResponse> getPublicIdentity(@PathVariable UUID id) {
@@ -72,6 +79,7 @@ class IdentityController {
         ));
     }
 
+    @Operation(summary = "Check a matricule", description = "Tells whether a matricule belongs to a 48ID account, and the account status when it does.")
     @GetMapping("/users/{matricule}/exists")
     @PreAuthorize("hasRole('API_CLIENT')")
     ResponseEntity<MatriculeExistsResponse> matriculeExists(@PathVariable String matricule) {

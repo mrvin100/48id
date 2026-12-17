@@ -85,8 +85,8 @@ The application will:
 Open these URLs in your browser:
 
 - **Health check:** http://localhost:8080/actuator/health
-- **Swagger UI:** http://localhost:8080/api/v1/docs
-- **OpenAPI JSON:** http://localhost:8080/api-docs
+- **API reference:** http://localhost:8080/api/v1/docs
+- **OpenAPI JSON:** http://localhost:8080/api-docs/integration
 - **JWKS:** http://localhost:8080/.well-known/jwks.json
 
 You should see:

@@ -151,7 +151,6 @@ MAIL_RESET_PASSWORD_URL=https://app.k48.io/reset-password
 SERVER_PORT=8080
 API_PREFIX=/api/v1
 CORS_ALLOWED_ORIGINS=https://hub.k48.io,https://lp.k48.io
-SPRINGDOC_SWAGGER_ENABLED=false
 ```
 
 ### Generate RSA Keys
@@ -486,10 +485,13 @@ Referrer-Policy: strict-origin-when-cross-origin
 Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
 ```
 
-### Disable Swagger in Production
+### API Reference in Production
+
+The prod profile publishes the API reference at `/api/v1/docs` with the integration routes only
+(`/api-docs/integration`). The admin and operator routes stay out of it. To turn the page off entirely:
 
 ```env
-SPRINGDOC_SWAGGER_ENABLED=false
+SCALAR_ENABLED=false
 ```
 
 ### Rate Limiting

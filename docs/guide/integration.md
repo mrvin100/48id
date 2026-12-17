@@ -457,6 +457,10 @@ curl -X POST http://localhost:8080/api/v1/admin/users/import \
 
 ## API Reference
 
+The interactive reference at `/api/v1/docs` lists every route in this guide, with request
+and response schemas and a client to try them. Its OpenAPI document is at
+`/api-docs/integration`, ready for client generators.
+
 For complete endpoint documentation:
 
 - **[Authentication API](../api/authentication.md)** — Login, refresh, password flows

@@ -29,7 +29,7 @@ This guide explains how to configure 48ID for different environments using our u
 - **Purpose**: Local development with debugging tools
 - **Features**:
   - Detailed SQL logging
-  - Swagger UI enabled at `/api/v1/docs`
+  - API reference (Scalar) at `/api/v1/docs`, with the integration and operations documents
   - Debug-level logging for application code
   - Uses Docker Compose services (PostgreSQL on port 5433, Redis, Mailpit)
 
@@ -38,13 +38,13 @@ This guide explains how to configure 48ID for different environments using our u
 - **Features**:
   - Testcontainers for isolated database testing
   - Mock email services
-  - Faster startup (Swagger disabled)
+  - Faster startup (API reference page disabled)
   - Separate Redis port to avoid conflicts
 
 ### Production (`prod`)
 - **Purpose**: Production deployment
 - **Features**:
-  - Swagger UI disabled for security
+  - API reference shows only the integration routes; admin and operator routes are left out
   - Minimal logging (WARN level)
   - Compression enabled
   - Restricted actuator endpoints
@@ -62,7 +62,8 @@ All configuration is done through environment variables with sensible defaults. 
 | `REDIS_HOST` | Redis server | `localhost` | `prod-redis.example.com` |
 | `MAIL_HOST` | SMTP server | `localhost` (Mailpit) | `smtp.sendgrid.net` |
 | `CORS_ALLOWED_ORIGINS` | Frontend URLs | `http://localhost:3000` | `https://app.yourdomain.com` |
-| `SPRINGDOC_SWAGGER_ENABLED` | API docs | `true` | `false` |
+| `SCALAR_ENABLED` | API reference page at `/api/v1/docs` | `true` | `true` |
+| `OPENAPI_OPERATIONS_DOCS_ENABLED` | Admin and operator routes in the reference | `true` | `false` (set by the prod profile) |
 
 ## Docker Compose Services
 
@@ -96,7 +97,7 @@ docker compose down
 2. Ensure `SPRING_PROFILES_ACTIVE=dev`
 3. Start Docker services: `docker compose up -d db redis mailpit`
 4. Run application: `./gradlew bootRun`
-5. Access Swagger UI: http://localhost:8080/api/v1/docs
+5. Open the API reference: http://localhost:8080/api/v1/docs
 6. View emails: http://localhost:8025
 
 ### Production Setup
@@ -117,7 +118,6 @@ docker compose down
    MAIL_SMTP_STARTTLS=true
    JWT_ISSUER=https://id.yourdomain.com
    CORS_ALLOWED_ORIGINS=https://app.yourdomain.com
-   SPRINGDOC_SWAGGER_ENABLED=false
    ```
 
 2. Generate production RSA keys (see Security section)
@@ -214,7 +214,7 @@ sequenceDiagram
     Note over App: Application starts with SPRING_PROFILES_ACTIVE=dev
     
     App->>Base: 1. Load base properties
-    Base-->>App: logging.level.root=INFO, springdoc.swagger-ui.enabled=true
+    Base-->>App: logging.level.root=INFO, fortyeightid.openapi.operations-docs-enabled=true
     
     App->>Profile: 2. Load application-dev.properties
     Profile-->>App: logging.level.root=DEBUG, spring.jpa.show-sql=true
@@ -223,7 +223,7 @@ sequenceDiagram
     Env-->>App: DATABASE_URL=jdbc:postgresql://localhost:5433/...
     
     App->>Config: 4. Merge all properties
-    Note over Config: Final result: logging.level.root=DEBUG (from profile), springdoc.swagger-ui.enabled=true (from base), spring.jpa.show-sql=true (from profile), DATABASE_URL=... (from env)
+    Note over Config: Final result: logging.level.root=DEBUG (from profile), fortyeightid.openapi.operations-docs-enabled=true (from base), spring.jpa.show-sql=true (from profile), DATABASE_URL=... (from env)
 ```
 
 ### Property Resolution Examples
@@ -235,7 +235,7 @@ graph LR
     subgraph "1. Base Properties"
         A1["logging.level.io.k48=INFO"]
         A2["spring.jpa.show-sql=false"]
-        A3["springdoc.swagger-ui.enabled=true"]
+        A3["fortyeightid.openapi.operations-docs-enabled=true"]
     end
     
     subgraph "2. Dev Profile Override"
@@ -252,7 +252,7 @@ graph LR
     subgraph "4. Final Configuration"
         D1["logging.level.io.k48=DEBUG (FINAL)"]
         D2["spring.jpa.show-sql=true (FINAL)"]
-        D3["springdoc.swagger-ui.enabled=true (FINAL)"]
+        D3["fortyeightid.openapi.operations-docs-enabled=true (FINAL)"]
         D4["logging.level.hibernate.SQL=DEBUG (FINAL)"]
         D5["DATABASE_URL=jdbc:postgresql://localhost:5433/... (FINAL)"]
     end
@@ -280,25 +280,25 @@ graph LR
 graph LR
     subgraph "1. Base Properties"
         A1["logging.level.root=INFO"]
-        A2["springdoc.swagger-ui.enabled=true"]
+        A2["fortyeightid.openapi.operations-docs-enabled=true"]
         A3["management.endpoints.include=health,info,metrics"]
     end
     
     subgraph "2. Prod Profile Override"
         B1["logging.level.root=WARN"]
-        B2["springdoc.swagger-ui.enabled=false"]
+        B2["fortyeightid.openapi.operations-docs-enabled=false"]
         B3["management.endpoints.include=health,info"]
         B4["server.compression.enabled=true"]
     end
     
     subgraph "3. Environment Variables"
         C1["DATABASE_URL=jdbc:postgresql://prod-db:5432/..."]
-        C2["SPRINGDOC_SWAGGER_ENABLED=false"]
+        C2["OPENAPI_OPERATIONS_DOCS_ENABLED=false"]
     end
     
     subgraph "4. Final Configuration"
         D1["logging.level.root=WARN (FINAL)"]
-        D2["springdoc.swagger-ui.enabled=false (FINAL)"]
+        D2["fortyeightid.openapi.operations-docs-enabled=false (FINAL)"]
         D3["management.endpoints.include=health,info (FINAL)"]
         D4["server.compression.enabled=true (FINAL)"]
         D5["DATABASE_URL=jdbc:postgresql://prod-db:5432/... (FINAL)"]
@@ -381,7 +381,7 @@ src/main/resources/
 **`application-dev.properties` (Development)**:
 - Debug logging levels
 - SQL query logging
-- Development tool enablement (Swagger, etc.)
+- Development tool enablement (API reference groups, etc.)
 
 **`application-prod.properties` (Production)**:
 - Security hardening
@@ -399,7 +399,7 @@ src/main/resources/
 
 Let's trace a complete property resolution:
 
-**Property**: `springdoc.swagger-ui.enabled`
+**Property**: `fortyeightid.openapi.operations-docs-enabled`
 
 ```mermaid
 flowchart TD
@@ -409,13 +409,13 @@ flowchart TD
     CheckProfile -->|prod| LoadProd["Load application-prod.properties"]
     CheckProfile -->|test| LoadTest["Load application-test.properties"]
     
-    LoadDev --> DevResult["springdoc.swagger-ui.enabled=true<br/>From base properties<br/>Not overridden in dev profile"]
-    LoadProd --> ProdResult["springdoc.swagger-ui.enabled=false<br/>Overridden in prod profile<br/>Security: disabled in production"]
-    LoadTest --> TestResult["springdoc.swagger-ui.enabled=false<br/>Overridden in test profile<br/>Performance: disabled for faster tests"]
+    LoadDev --> DevResult["fortyeightid.openapi.operations-docs-enabled=true<br/>From base properties<br/>Not overridden in dev profile"]
+    LoadProd --> ProdResult["fortyeightid.openapi.operations-docs-enabled=false<br/>Overridden in prod profile<br/>Security: admin routes left out of the public reference"]
+    LoadTest --> TestResult["fortyeightid.openapi.operations-docs-enabled=true<br/>From base properties<br/>Not overridden in test profile"]
     
-    DevResult --> EnvCheck1{"Environment Variable<br/>SPRINGDOC_SWAGGER_ENABLED?"}
-    ProdResult --> EnvCheck2{"Environment Variable<br/>SPRINGDOC_SWAGGER_ENABLED?"}
-    TestResult --> EnvCheck3{"Environment Variable<br/>SPRINGDOC_SWAGGER_ENABLED?"}
+    DevResult --> EnvCheck1{"Environment Variable<br/>OPENAPI_OPERATIONS_DOCS_ENABLED?"}
+    ProdResult --> EnvCheck2{"Environment Variable<br/>OPENAPI_OPERATIONS_DOCS_ENABLED?"}
+    TestResult --> EnvCheck3{"Environment Variable<br/>OPENAPI_OPERATIONS_DOCS_ENABLED?"}
     
     EnvCheck1 -->|Set| EnvOverride1["Use Environment Value"]
     EnvCheck1 -->|Not Set| FinalDev["Final: true"]

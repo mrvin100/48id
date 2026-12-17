@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springdoc.api.OpenApiResourceNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
@@ -72,6 +73,16 @@ public class GlobalExceptionHandler {
         problem.setType(URI.create("https://48id.k48.io/errors/user-not-found"));
         problem.setProperty("timestamp", Instant.now());
         problem.setProperty("code", "USER_NOT_FOUND");
+        return problem;
+    }
+
+    @ExceptionHandler(OpenApiResourceNotFoundException.class)
+    ProblemDetail handleApiDocsGroupNotFound(OpenApiResourceNotFoundException ex) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No API document with this name");
+        problem.setTitle("API Document Not Found");
+        problem.setType(URI.create("https://48id.k48.io/errors/api-docs-not-found"));
+        problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("code", "API_DOCS_NOT_FOUND");
         return problem;
     }
 

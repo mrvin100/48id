@@ -38,7 +38,7 @@ When changing functionality, update documentation in the same branch for:
 1. update code
 2. update tests
 3. update docs in `docs/`
-4. verify Swagger/OpenAPI output still matches the written reference
+4. verify the OpenAPI output (`/api-docs/integration` and `/api-docs/operations`) still matches the written reference
 5. include documentation changes in code review
 
 See the [PR checklist template](../../.github/pull_request_template.md) for full guidance.
