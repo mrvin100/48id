@@ -18,8 +18,13 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.PermissionsPolicyHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -28,6 +33,22 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
+
+    private static final String CONTENT_SECURITY_POLICY =
+            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                    + "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
+    // The API reference page starts Scalar with an inline script whose settings change per
+    // environment, so that one page allows inline scripts. It still loads nothing from
+    // other origins.
+    private static final String API_REFERENCE_CONTENT_SECURITY_POLICY =
+            "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                    + "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
+                    + "base-uri 'none'; form-action 'self'";
+
+    private static final RequestMatcher API_REFERENCE_PAGE =
+            PathPatternRequestMatcher.withDefaults().matcher("/api/v1/docs");
+
 
     @Value("${fortyeightid.api.prefix}")
     private String apiPrefix;
@@ -93,14 +114,9 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-                .requestMatchers(
-                        "/api/v1/docs",
-                        "/api/v1/swagger-ui/**",
-                        "/api-docs", "/api-docs/**",
-                        "/swagger-ui/**", "/swagger-ui.html",
-                        "/v3/api-docs", "/v3/api-docs/**",
-                        "/webjars/**"
-                ).permitAll()
+                // The ungrouped document lists every route; only the groups are published.
+                .requestMatchers("/api-docs").denyAll()
+                .requestMatchers("/api/v1/docs", "/api/v1/docs/**", "/api-docs/*").permitAll()
                 .requestMatchers("/.well-known/jwks.json").permitAll()
                 .requestMatchers(
                         apiPrefix + "/auth/login",
@@ -119,7 +135,10 @@ public class SecurityConfig {
                 .accessDeniedHandler(accessDeniedHandler)
             )
             .headers(headers -> headers
-                .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"))
+                .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                        new NegatedRequestMatcher(API_REFERENCE_PAGE), new ContentSecurityPolicyHeaderWriter(CONTENT_SECURITY_POLICY)))
+                .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                        API_REFERENCE_PAGE, new ContentSecurityPolicyHeaderWriter(API_REFERENCE_CONTENT_SECURITY_POLICY)))
                 .frameOptions(frame -> frame.deny())
                 .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                 .addHeaderWriter(new PermissionsPolicyHeaderWriter("camera=(), microphone=(), geolocation=(), payment=()"))

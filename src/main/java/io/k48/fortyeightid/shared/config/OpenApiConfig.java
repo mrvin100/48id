@@ -10,15 +10,54 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import java.util.ArrayList;
 import java.util.List;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * OpenAPI documents and the Scalar API reference.
+ *
+ * <p>The {@code integration} group covers what another K48 application needs to sign
+ * people in through 48ID and check their identity. It is published in every
+ * environment. The {@code operations} group covers the admin and operator routes used by
+ * the 48ID portal; it is turned off in production so the public reference shows only
+ * the integration surface.
+ */
 @Configuration
 public class OpenApiConfig {
 
+    static final String INTEGRATION_GROUP = "integration";
+    static final String OPERATIONS_GROUP = "operations";
+
     @Value("${fortyeightid.openapi.servers:http://localhost:8080}")
     private String openApiServers;
+
+    @Value("${fortyeightid.api.prefix:/api/v1}")
+    private String apiPrefix;
+
+    @Value("${fortyeightid.openapi.integration-paths}")
+    private String[] integrationPaths;
+
+    @Bean
+    public GroupedOpenApi integrationApi() {
+        return GroupedOpenApi.builder()
+                .group(INTEGRATION_GROUP)
+                .displayName("Integration")
+                .pathsToMatch(integrationPaths)
+                .build();
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "fortyeightid.openapi.operations-docs-enabled", havingValue = "true", matchIfMissing = true)
+    public GroupedOpenApi operationsApi() {
+        return GroupedOpenApi.builder()
+                .group(OPERATIONS_GROUP)
+                .displayName("Operations (admin and operator)")
+                .pathsToMatch(apiPrefix + "/**")
+                .build();
+    }
 
     @Bean
     public OpenAPI customOpenAPI() {
