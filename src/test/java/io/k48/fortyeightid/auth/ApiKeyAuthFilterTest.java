@@ -1,6 +1,7 @@
 package io.k48.fortyeightid.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
@@ -57,7 +58,30 @@ class ApiKeyAuthFilterTest {
         verify(auditService).log(
                 isNull(),
                 eq("API_KEY_USED"),
-                eq(Map.of("appName", "TestApp", "keyId", keyId.toString())));
+                eq(Map.of("appName", "TestApp", "keyId", keyId.toString(),
+                        "endpoint", "/api/v1/auth/verify-token", "httpMethod", "POST")));
+    }
+
+    @Test
+    void validApiKey_recordsTheUserTheCallWasAbout() throws Exception {
+        ReflectionTestUtils.setField(apiKeyAuthFilter, "apiPrefix", "/api/v1");
+
+        var keyId = UUID.randomUUID();
+        var userId = UUID.randomUUID();
+        var request = new MockHttpServletRequest("GET", "/api/v1/users/" + userId + "/identity");
+        request.addHeader("X-API-Key", "valid-key");
+        var apiKey = ApiKey.builder().id(keyId).appName("48hub").keyHash("hash").active(true).build();
+        when(apiKeyService.validate("valid-key")).thenReturn(Optional.of(apiKey));
+        var chain = new MockFilterChain() {
+            @Override
+            public void doFilter(jakarta.servlet.ServletRequest req, jakarta.servlet.ServletResponse res) {
+                req.setAttribute(ApiKeyAuthFilter.SUBJECT_USER_ATTRIBUTE, userId);
+            }
+        };
+
+        apiKeyAuthFilter.doFilterInternal(request, new MockHttpServletResponse(), chain);
+
+        verify(auditService).log(eq(userId), eq("API_KEY_USED"), any());
     }
 
     @Test
