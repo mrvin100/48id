@@ -152,7 +152,8 @@ class CsvImportService {
         return new CsvImportResult(successCount, errors.size(), errors);
     }
 
-    private CsvRowError validateRow(CsvRow row) {
+    /** Checks one row with the rules of an import; null when it is valid. Also used by the form. */
+    CsvRowError validateRow(CsvRow row) {
         if (row.matricule() == null || row.matricule().isBlank()) {
             return new CsvRowError(row.rowNumber(), "", "MISSING_REQUIRED_FIELD: matricule");
         }
@@ -197,7 +198,8 @@ class CsvImportService {
         }
     }
 
-    private String generateTemporaryPassword() {
+    /** A random temporary password, sent in the welcome email and changed at first sign-in. */
+    String generateTemporaryPassword() {
         var bytes = new byte[16];
         SECURE_RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);

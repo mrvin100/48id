@@ -15,6 +15,7 @@ class GlobalCsvExceptionHandler {
                 ex.getMessage()
         );
         problem.setTitle(ex.getErrorCode());
+        problem.setProperty("code", ex.getErrorCode());
         return problem;
     }
 }
