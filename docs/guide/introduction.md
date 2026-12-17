@@ -59,7 +59,6 @@ The current MVP includes:
 
 ## What's NOT in the MVP
 
-- OAuth 2.0 / OpenID Connect provider
 - Social login (Google, GitHub, etc.)
 - Multi-factor authentication (MFA)
 - SCIM provisioning

@@ -1,0 +1,87 @@
+package io.k48.fortyeightid.auth.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.CredentialsExpiredException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
+
+class SignInPageTest {
+
+    private SignInPage.Model model(SignInPage.Language language, String appName, String error) {
+        return new SignInPage.Model(language, appName, error, false, "_csrf", "token-123",
+                "https://48id.k48.io/reset-password", "https://48id.k48.io/login");
+    }
+
+    @Test
+    void picksEnglishOnlyWhenTheBrowserAsksForIt() {
+        assertThat(SignInPage.Language.from("en-US,en;q=0.9")).isEqualTo(SignInPage.Language.EN);
+        assertThat(SignInPage.Language.from("fr-FR,fr;q=0.9,en;q=0.8")).isEqualTo(SignInPage.Language.FR);
+        assertThat(SignInPage.Language.from(null)).isEqualTo(SignInPage.Language.FR);
+    }
+
+    @Test
+    void rendersTheFormWithTheCsrfTokenAndTheAppName() {
+        var html = SignInPage.render(model(SignInPage.Language.FR, "48hub", null));
+
+        assertThat(html)
+                .contains("<form method=\"post\" action=\"/login\">")
+                .contains("name=\"matricule\"")
+                .contains("name=\"password\" type=\"password\"")
+                .contains("name=\"_csrf\" value=\"token-123\"")
+                .contains("continuer vers <strong>48hub</strong>")
+                .contains("href=\"https://48id.k48.io/forgot-password\"")
+                .doesNotContain("<script");
+    }
+
+    @Test
+    void escapesValuesThatComeFromConfigurationOrTheRequest() {
+        var html = SignInPage.render(model(SignInPage.Language.EN, "<img src=x onerror=alert(1)>", null));
+
+        assertThat(html).doesNotContain("<img src=x").contains("&lt;img src=x onerror=alert(1)&gt;");
+    }
+
+    @Test
+    void explainsEachSignInFailure() {
+        assertThat(SignInPage.render(model(SignInPage.Language.FR, null, "credentials")))
+                .contains("Matricule ou mot de passe incorrect.");
+        assertThat(SignInPage.render(model(SignInPage.Language.FR, null, "password_change")))
+                .contains("mot de passe est temporaire")
+                .contains("href=\"https://48id.k48.io/login\"");
+        assertThat(SignInPage.render(model(SignInPage.Language.EN, null, "unexpected<b>")))
+                .contains("Sign-in did not work.")
+                .doesNotContain("unexpected<b>");
+    }
+
+    @Test
+    void mapsFailuresToShortReasonCodes() {
+        assertThat(SignInFailureHandler.reason(new BadCredentialsException("x"))).isEqualTo("credentials");
+        assertThat(SignInFailureHandler.reason(new LockedException("x"))).isEqualTo("locked");
+        assertThat(SignInFailureHandler.reason(new DisabledException("x"))).isEqualTo("suspended");
+        assertThat(SignInFailureHandler.reason(new CredentialsExpiredException("x"))).isEqualTo("password_change");
+    }
+
+    @Test
+    void allowsTheFormToRedirectOnlyToConfiguredApps() {
+        var properties = new OidcProperties();
+        var hub = new OidcProperties.Client();
+        hub.setClientId("48hub");
+        hub.setClientSecret("secret");
+        hub.setRedirectUris(List.of("https://hub.k48.io/api/auth/callback", "http://localhost:3001/api/auth/callback"));
+        var unconfigured = new OidcProperties.Client();
+        unconfigured.setRedirectUris(List.of("https://evil.example/callback"));
+        properties.getClients().put("hub", hub);
+        properties.getClients().put("other", unconfigured);
+
+        var policy = AuthorizationServerConfig.signInContentSecurityPolicy(properties);
+
+        assertThat(policy)
+                .contains("form-action 'self' https://hub.k48.io http://localhost:3001;")
+                .contains("frame-ancestors 'none'")
+                .doesNotContain("evil.example")
+                .doesNotContain("script-src");
+    }
+}

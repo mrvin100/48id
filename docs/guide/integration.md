@@ -8,8 +8,27 @@ This guide explains how to integrate your application with 48ID for authenticati
 
 | Pattern | Use Case | Authentication Method |
 |---------|----------|----------------------|
-| **User-facing app** | Frontend apps (48Hub, LP48) | JWT Bearer tokens |
+| **First-party app with OIDC** | Apps that send people to the 48ID sign-in page (48hub) | OpenID Connect, authorization code + PKCE |
+| **User-facing app** | Frontend apps (LP48) | JWT Bearer tokens |
 | **Backend service** | Server-to-server communication | API keys |
+
+---
+
+## Pattern 0: Sign in with 48ID (OpenID Connect)
+
+The app never sees the password: it sends the person to the 48ID sign-in page, and gets a code back on its callback. 48ID applies the usual rules there (lockout, suspended accounts, first-login activation, audit). A person with a temporary password is asked to change it in the 48ID portal first.
+
+| | |
+|---|---|
+| Discovery | `GET /.well-known/openid-configuration` |
+| Authorize | `GET /oauth2/authorize` with `response_type=code`, `scope=openid profile`, `state`, `nonce`, `code_challenge` (S256) |
+| Token | `POST /oauth2/token` with client secret (basic or post): `authorization_code` with `code_verifier`, then `refresh_token` |
+| Sign out | `GET /connect/logout?id_token_hint=…&post_logout_redirect_uri=…` |
+
+- The client is registered from configuration (see `OIDC_HUB_*` in the deployment guide); PKCE is required and there is no consent screen.
+- Access and ID tokens are signed with the same key (`kid` `48id-key-1`) and issuer as the JSON login, with the same claims: `sub` (user id), `matricule`, `name`, `role`, `batch`. The ID token also has `preferred_username` (the matricule). Verify them with `/.well-known/jwks.json` or `/oauth2/jwks`.
+- Refresh tokens rotate: each refresh returns a new refresh token and a new ID token, and the old refresh token stops working. Keep the newest ID token for sign-out.
+- A suspended account gets no new tokens, including from a refresh.
 
 ---
 

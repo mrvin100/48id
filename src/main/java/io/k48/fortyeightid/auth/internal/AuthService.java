@@ -37,6 +37,18 @@ class AuthService {
 
     @Transactional
     LoginResponse login(LoginRequest request) {
+        var user = authenticate(request.matricule(), request.password());
+        return issueTokens(user);
+    }
+
+    /**
+     * Checks a matricule and password and records the sign-in. Shared by the JSON login
+     * route and the 48ID sign-in page, so both apply the same lockout, status checks,
+     * first-login activation and audit trail.
+     */
+    @Transactional
+    User authenticate(String matricule, String password) {
+        var request = new LoginRequest(matricule, password);
         // Check if account is locked
         if (loginAttemptService.isLocked(request.matricule())) {
             long remainingSeconds = loginAttemptService.getRemainingLockoutTime(request.matricule());
@@ -95,7 +107,10 @@ class AuthService {
         // Update last login timestamp
         user.setLastLoginAt(OffsetDateTime.now());
         userQueryService.save(user);
+        return user;
+    }
 
+    private LoginResponse issueTokens(User user) {
         var principal = new UserPrincipal(user);
         var accessToken = jwtTokenService.generateAccessToken(principal, user);
         var refreshToken = refreshTokenService.createRefreshToken(user.getId());

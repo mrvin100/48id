@@ -38,6 +38,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     /** Login bodies are tiny; anything larger is not read for rate-limit keying. */
     private static final int MAX_LOGIN_BODY_BYTES = 8 * 1024;
+    /** The 48ID sign-in page used by apps that sign in with OpenID Connect. */
+    private static final String SIGN_IN_PAGE = "/login";
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     @Override
@@ -62,6 +64,17 @@ public class RateLimitFilter extends OncePerRequestFilter {
             String matricule = extractMatricule(cached.body());
             if (matricule != null
                     && !applyEndpointLimit("login:" + matricule, response, loginRateLimit)) {
+                return;
+            }
+        } else if ("POST".equalsIgnoreCase(request.getMethod()) && path.equals(SIGN_IN_PAGE)) {
+            // The 48ID sign-in page posts a form, so the matricule is a request parameter.
+            // It shares the per-matricule limit of the JSON login, and a person who
+            // reaches it is sent back to the page with a message, not a JSON body.
+            String matricule = request.getParameter("matricule");
+            if (matricule != null && !matricule.isBlank()
+                    && !tryConsume("login:" + matricule.trim().toUpperCase(Locale.ROOT), response, loginRateLimit)) {
+                response.setStatus(HttpStatus.SEE_OTHER.value());
+                response.setHeader("Location", request.getContextPath() + SIGN_IN_PAGE + "?error=too_many_attempts");
                 return;
             }
         } else if (path.equals(apiPrefix + "/auth/forgot-password")) {
@@ -96,6 +109,21 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private boolean applyEndpointLimit(String key, HttpServletResponse response, BucketConfiguration config) {
+        if (tryConsume(key, response, config)) {
+            return true;
+        }
+        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        response.setContentType("application/json");
+        try {
+            response.getWriter().write("{\"error\":\"Too Many Requests\",\"message\":\"Rate limit exceeded.\"}");
+        } catch (IOException e) {
+            log.error("Failed to write rate limit response", e);
+        }
+        return false;
+    }
+
+    /** Takes one token from the bucket and sets the rate-limit headers; false when none is left. */
+    private boolean tryConsume(String key, HttpServletResponse response, BucketConfiguration config) {
         ConsumptionProbe probe;
         try {
             Bucket bucket = rateLimitBucketStore.resolve(key, config);
@@ -118,13 +146,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
             response.setHeader("X-RateLimit-Remaining", "0");
             long retryAfterSeconds = Math.max(1, (probe.getNanosToWaitForRefill() + 999_999_999L) / 1_000_000_000L);
             response.setHeader("Retry-After", String.valueOf(retryAfterSeconds));
-            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-            response.setContentType("application/json");
-            try {
-                response.getWriter().write("{\"error\":\"Too Many Requests\",\"message\":\"Rate limit exceeded.\"}");
-            } catch (IOException e) {
-                log.error("Failed to write rate limit response", e);
-            }
             log.warn("Rate limit exceeded for key: {}", key);
             return false;
         }
