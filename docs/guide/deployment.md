@@ -581,7 +581,7 @@ Adjust resource limits based on load:
 Two daily jobs run at 03:15 and 03:30 UTC (`SCHEDULING_ENABLED=false` turns both off):
 
 - **Token cleanup** deletes password reset, activation and operator invite tokens that were used or have expired. Refresh tokens live in Redis and expire on their own.
-- **Audit retention** deletes audit entries older than `AUDIT_RETENTION_DAYS`. The default, `0`, keeps every entry; set a period that matches your retention policy.
+- **Audit retention** deletes audit entries older than `AUDIT_RETENTION_DAYS`, 365 days by default: a full academic year of login and admin history, which also covers the 12-month traffic charts. Set `0` to keep every entry, or a longer period if a policy requires it.
 
 The jobs are safe to run on several instances at once: each delete is idempotent.
 

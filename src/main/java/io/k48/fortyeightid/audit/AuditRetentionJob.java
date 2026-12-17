@@ -10,8 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Deletes audit entries older than {@code fortyeightid.audit.retention-days},
- * once a day. The default, 0, keeps every entry: choosing a retention period
- * is a compliance decision, so nothing is deleted until it is set.
+ * once a day. The default is 365 days: a full academic year of login and
+ * admin history for investigations, matching the 12-month traffic charts.
+ * 0 keeps every entry.
  */
 @Slf4j
 @Component
@@ -21,7 +22,7 @@ class AuditRetentionJob {
     private final int retentionDays;
 
     AuditRetentionJob(AuditLogRepository auditLogRepository,
-                      @Value("${fortyeightid.audit.retention-days:0}") int retentionDays) {
+                      @Value("${fortyeightid.audit.retention-days:365}") int retentionDays) {
         this.auditLogRepository = auditLogRepository;
         this.retentionDays = retentionDays;
     }
