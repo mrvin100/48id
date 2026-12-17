@@ -109,39 +109,55 @@ All activation emails, password reset emails, and other notifications will appea
 
 ## Step 6: Test the API
 
-### Create an admin user (one-time setup)
+### Create the first admin (one-time setup)
 
-**Prerequisites:** Run this SQL **only after** starting the application at least once so that Flyway migrations have created the database schema (including the `users` table and `requires_password_change` column).
+48ID creates its first admin through a public bootstrap endpoint. It works only while no admin exists, then turns itself off.
+
+Check that it is available:
+
+```bash
+curl http://localhost:8080/api/v1/auth/bootstrap/available
+# {"available":true}
+```
+
+Create the admin. You can also send this request from the API reference at http://localhost:8080/api/v1/docs (Authentication, then `POST /auth/bootstrap`).
+
+```bash
+curl -X POST http://localhost:8080/api/v1/auth/bootstrap \
+  -H "Content-Type: application/json" \
+  -d '{
+    "matricule": "K48-B0-1",
+    "email": "admin@k48.io",
+    "name": "System Administrator",
+    "password": "Admin1234"
+  }'
+```
+
+Rules the request must follow:
+
+- `matricule` uses the format `K48-B{n}-{seq}`.
+- `password` has 8 to 128 characters, with at least one lowercase letter, one uppercase letter and one digit.
+- `email` must not belong to another user.
+
+A `409` response means an admin already exists, so bootstrap is closed. Sign in with that admin, or reset its password as shown below.
+
+### Reset a local admin password (development only)
+
+If an admin exists but nobody knows its password, set a new BCrypt hash directly in the local database. The hash below is `admin123`.
+
+```bash
+docker exec -it 48id-db psql -U fortyeightid -d fortyeightid
+```
 
 ```sql
--- Connect to the database
-\c fortyeightid
-
--- Insert admin role
-INSERT INTO roles (id, name) VALUES (gen_random_uuid(), 'ADMIN');
-
--- Insert admin user
-INSERT INTO users (id, matricule, email, name, password_hash, phone, batch, specialization, status, profile_completed, requires_password_change)
-VALUES (
-  gen_random_uuid(),
-  'ADMIN-001',
-  'admin@k48.io',
-  'System Administrator',
-  '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhkO', -- password: admin123
-  '+237600000000',
-  '2024',
-  'Administration',
-  'ACTIVE',
-  true,
-  false
-);
-
--- Link user to admin role
-INSERT INTO user_roles (user_id, role_id)
-SELECT u.id, r.id
-FROM users u, roles r
-WHERE u.matricule = 'ADMIN-001' AND r.name = 'ADMIN';
+UPDATE users
+SET password_hash = '$2a$10$g11lEWw9WznOl4F6PlciBOFNwIsE81ei87nwiC99yDcDfa0Qrtdjm', -- admin123
+    status = 'ACTIVE',
+    requires_password_change = false
+WHERE matricule = 'K48-B0-1';
 ```
+
+To use another password, generate its hash with any BCrypt tool (cost 10 or 12) and paste it in place of the one above. Never do this on a shared or production database: use the admin portal's password reset there.
 
 ### Login with the admin user
 
@@ -149,8 +165,8 @@ WHERE u.matricule = 'ADMIN-001' AND r.name = 'ADMIN';
 curl -X POST http://localhost:8080/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{
-    "matricule": "ADMIN-001",
-    "password": "admin123"
+    "matricule": "K48-B0-1",
+    "password": "Admin1234"
   }'
 ```
 
@@ -164,7 +180,7 @@ Response:
   "requires_password_change": false,
   "user": {
     "id": "...",
-    "matricule": "ADMIN-001",
+    "matricule": "K48-B0-1",
     "name": "System Administrator",
     "role": "ADMIN",
     "batch": "2024",

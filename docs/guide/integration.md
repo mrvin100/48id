@@ -434,10 +434,10 @@ All errors follow RFC 7807 Problem Details:
 ### Create Test User
 
 ```bash
-# 1. Login as admin
+# 1. Login as the admin created in the Quick Start bootstrap step
 ACCESS_TOKEN=$(curl -X POST http://localhost:8080/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"matricule":"ADMIN-001","password":"admin123"}' \
+  -d '{"matricule":"K48-B0-1","password":"Admin1234"}' \
   | jq -r '.access_token')
 
 # 2. Create test user via CSV
