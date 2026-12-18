@@ -55,13 +55,15 @@ class UserCreationServiceTest {
                 eq(""), eq("B3"), eq("Software Engineering"), anyString())).thenReturn(created);
 
         var result = service.create(new CreateUserRequest("K48-B3-1", " vincent.youmssi@k48.io ",
-                "Vincent Youmssi", null, "B3", "Software Engineering", null), adminId);
+                "Vincent Youmssi", null, "B3", "Software Engineering", null, null), adminId);
 
-        assertThat(result).isSameAs(created);
+        assertThat(result.user()).isSameAs(created);
+        assertThat(result.temporaryPassword()).isNull();
         verify(userRoleService, never()).changeRole(any(), any());
         verify(passwordReset).sendWelcomeCredentials(eq(created), anyString());
         verify(auditService).log(eq(adminId), eq("USER_CREATED"), eq(Map.of(
-                "targetUser", created.getId().toString(), "matricule", "K48-B3-1", "role", "STUDENT")));
+                "targetUser", created.getId().toString(), "matricule", "K48-B3-1", "role", "STUDENT",
+                "welcomeEmail", true)));
     }
 
     @Test
@@ -71,24 +73,53 @@ class UserCreationServiceTest {
         when(userRoleService.changeRole(created.getId(), "ADMIN")).thenReturn(created);
 
         service.create(new CreateUserRequest("K48-B3-1", "vincent.youmssi@k48.io", "Vincent Youmssi",
-                "+237600000000", "B3", "Software Engineering", "ADMIN"), adminId);
+                "+237600000000", "B3", "Software Engineering", "ADMIN", null), adminId);
 
         verify(userRoleService).changeRole(created.getId(), "ADMIN");
     }
 
     @Test
-    void refusesAnEmailOutsideK48WithTheImportCode() {
-        assertThatThrownBy(() -> service.create(new CreateUserRequest("K48-B3-1", "vincent@gmail.com",
-                "Vincent Youmssi", null, "B3", "Software Engineering", null), adminId))
+    void acceptsAnyValidEmailAddress() {
+        var created = user("K48-B3-1");
+        when(userProvisioning.createUser(eq("K48-B3-1"), eq("vincent@gmail.com"), any(), any(), any(), any(), any()))
+                .thenReturn(created);
+
+        service.create(new CreateUserRequest("K48-B3-1", "vincent@gmail.com",
+                "Vincent Youmssi", null, "B3", "Software Engineering", null, null), adminId);
+
+        verify(passwordReset).sendWelcomeCredentials(eq(created), anyString());
+    }
+
+    @Test
+    void refusesAnInvalidEmail() {
+        assertThatThrownBy(() -> service.create(new CreateUserRequest("K48-B3-1", "not-an-email",
+                "Vincent Youmssi", null, "B3", "Software Engineering", null, null), adminId))
                 .isInstanceOf(CsvImportService.CsvImportException.class)
-                .extracting("errorCode").isEqualTo("INVALID_EMAIL_DOMAIN");
+                .extracting("errorCode").isEqualTo("INVALID_EMAIL_FORMAT");
         verifyNoInteractions(userProvisioning, passwordReset);
+    }
+
+    @Test
+    void returnsThePasswordInsteadOfSendingTheEmailWhenAsked() {
+        var created = user("K48-B3-1");
+        var password = org.mockito.ArgumentCaptor.forClass(String.class);
+        when(userProvisioning.createUser(any(), any(), any(), any(), any(), any(), password.capture()))
+                .thenReturn(created);
+
+        var result = service.create(new CreateUserRequest("K48-B3-1", "vincent@gmail.com",
+                "Vincent Youmssi", null, "B3", "Software Engineering", null, false), adminId);
+
+        assertThat(result.temporaryPassword()).isNotBlank().isEqualTo(password.getValue());
+        verifyNoInteractions(passwordReset);
+        verify(auditService).log(eq(adminId), eq("USER_CREATED"), eq(Map.of(
+                "targetUser", created.getId().toString(), "matricule", "K48-B3-1", "role", "STUDENT",
+                "welcomeEmail", false)));
     }
 
     @Test
     void refusesAMatriculeThatDoesNotMatchTheBatch() {
         assertThatThrownBy(() -> service.create(new CreateUserRequest("K48-B1-1", "vincent.youmssi@k48.io",
-                "Vincent Youmssi", null, "B3", "Software Engineering", null), adminId))
+                "Vincent Youmssi", null, "B3", "Software Engineering", null, null), adminId))
                 .isInstanceOf(CsvImportService.CsvImportException.class)
                 .extracting("errorCode").isEqualTo("INVALID_MATRICULE_FORMAT");
         verifyNoInteractions(userProvisioning);

@@ -46,7 +46,7 @@ Retrieve paginated list of users with optional filtering.
 
 ### `POST /api/v1/admin/users`
 
-Adds one person without a CSV file, as a student or an admin. The rules are those of a CSV row: an `@k48.io` email, a batch such as `B3` and a matricule that matches it (`K48-B3-…`). The account starts in `PENDING_ACTIVATION` and the person receives the welcome email with a temporary password.
+Adds one person without a CSV file, as a student or an admin. The rules are those of a CSV row: a valid email address (any domain), a batch such as `B3` and a matricule that matches it (`K48-B3-…`). The account starts in `PENDING_ACTIVATION` and the person receives the welcome email with a temporary password.
 
 **Request:**
 ```json
@@ -57,17 +57,20 @@ Adds one person without a CSV file, as a student or an admin. The rules are thos
   "phone": "+237600000000",
   "batch": "B3",
   "specialization": "Software Engineering",
-  "role": "ADMIN"
+  "role": "ADMIN",
+  "sendEmail": true
 }
 ```
 
 `phone` is optional. `role` is `STUDENT` (default) or `ADMIN`; `OPERATOR` is earned through an operator account.
 
-**Response `201`:** the created account (`id`, `matricule`, `email`, `name`, `batch`, `specialization`, `status`, `roles`).
+`sendEmail` is optional and `true` by default. With `false`, no welcome email is sent and the response carries `temporaryPassword` once, for the admin to hand over. The person must change it at first sign-in.
 
-**Errors:** `400` with `code` `INVALID_EMAIL_DOMAIN`, `INVALID_EMAIL_FORMAT`, `INVALID_BATCH_FORMAT`, `INVALID_MATRICULE_FORMAT` or `VALIDATION_ERROR`; `409` with `MATRICULE_ALREADY_EXISTS` or `EMAIL_ALREADY_IN_USE`.
+**Response `201`:** the created account (`id`, `matricule`, `email`, `name`, `batch`, `specialization`, `status`, `roles`), plus `temporaryPassword` when `sendEmail` was `false`. The response is sent with `Cache-Control: no-store`.
 
-Audit event: `USER_CREATED`.
+**Errors:** `400` with `code` `INVALID_EMAIL_FORMAT`, `INVALID_BATCH_FORMAT`, `INVALID_MATRICULE_FORMAT` or `VALIDATION_ERROR`; `409` with `MATRICULE_ALREADY_EXISTS` or `EMAIL_ALREADY_IN_USE`.
+
+Audit event: `USER_CREATED`, with `welcomeEmail` set to `true` or `false`.
 
 ---
 
@@ -154,9 +157,11 @@ Download CSV template for bulk user import.
 
 Import users from CSV file. Multipart form with `file` parameter.
 
+Optional query parameter `sendEmail` (`true` by default). With `sendEmail=false`, nobody receives the welcome email and the response lists each new account's temporary password once in `credentials`. 48ID does not keep these passwords in clear, so save them right away. The response is sent with `Cache-Control: no-store`.
+
 **Validation rules:**
 - `matricule` — required, unique, format `K48-B{batch}-{seq}`
-- `email` — required, valid email format, must end with `@k48.io`, unique
+- `email` — required, valid email format (any domain), unique
 - `name` — required
 - `phone` — optional, no strict format validation at import time
 - `batch` — required, format `B\d+` (e.g., B1, B2)
@@ -172,6 +177,13 @@ Import users from CSV file. Multipart form with `file` parameter.
     { "row": 25, "matricule": "K48-B1-70", "error": "INVALID_EMAIL_FORMAT" }
   ]
 }
+```
+
+With `sendEmail=false`, the response also has:
+```json
+"credentials": [
+  { "rowNumber": 2, "matricule": "K48-B1-1", "name": "Ama Owusu", "email": "ama@example.com", "temporaryPassword": "…" }
+]
 ```
 
 ---

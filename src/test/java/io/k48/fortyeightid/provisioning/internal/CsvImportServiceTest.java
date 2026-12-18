@@ -37,7 +37,7 @@ class CsvImportServiceTest {
 
         assertThat(template).contains("matricule,email,name,phone,batch,specialization");
         assertThat(template).contains("K48-B1-1");
-        assertThat(template).contains("john.doe@k48.io");
+        assertThat(template).contains("john.doe@example.com");
     }
 
     @Test
@@ -47,7 +47,7 @@ class CsvImportServiceTest {
 
         assertThat(lines).hasSize(2);
         assertThat(lines[0].trim()).isEqualTo("matricule,email,name,phone,batch,specialization");
-        assertThat(lines[1].trim()).contains("K48-B1-1,john.doe@k48.io,John Doe");
+        assertThat(lines[1].trim()).contains("K48-B1-1,john.doe@example.com,John Doe");
     }
 
     @Test
@@ -75,6 +75,48 @@ class CsvImportServiceTest {
         assertThat(result.failed()).isEqualTo(0);
         verify(userProvisioningService, times(2)).createUser(anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString());
         verify(passwordResetService, times(2)).sendWelcomeCredentials(org.mockito.ArgumentMatchers.any(User.class), anyString());
+    }
+
+    @Test
+    void importUsers_withoutEmail_returnsEachTemporaryPasswordAndSendsNothing() {
+        var csv = """
+                matricule,email,name,phone,batch,specialization
+                K48-B1-1,user1@gmail.com,User One,+123,B1,SE
+                K48-B1-2,user2@yahoo.fr,User Two,,B1,DA
+                """;
+        var file = new MockMultipartFile("file", "users.csv", "text/csv", csv.getBytes());
+        var passwords = org.mockito.ArgumentCaptor.forClass(String.class);
+        when(userProvisioningService.createUser(anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), passwords.capture()))
+                .thenAnswer(call -> User.builder().id(UUID.randomUUID())
+                        .matricule(call.getArgument(0)).email(call.getArgument(1)).name(call.getArgument(2))
+                        .status(UserStatus.PENDING_ACTIVATION).build());
+
+        var result = csvImportService.importUsers(file, UUID.randomUUID(), false);
+
+        assertThat(result.imported()).isEqualTo(2);
+        assertThat(result.credentials()).hasSize(2);
+        assertThat(result.credentials().get(0).matricule()).isEqualTo("K48-B1-1");
+        assertThat(result.credentials().get(1).email()).isEqualTo("user2@yahoo.fr");
+        assertThat(result.credentials()).extracting(CsvImportResult.Credential::temporaryPassword)
+                .containsExactlyElementsOf(passwords.getAllValues());
+        org.mockito.Mockito.verifyNoInteractions(passwordResetService);
+    }
+
+    @Test
+    void importUsers_withEmail_returnsNoPasswords() {
+        var csv = """
+                matricule,email,name,phone,batch,specialization
+                K48-B1-1,user1@gmail.com,User One,+123,B1,SE
+                """;
+        var file = new MockMultipartFile("file", "users.csv", "text/csv", csv.getBytes());
+        when(userProvisioningService.createUser(anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString()))
+                .thenReturn(User.builder().id(UUID.randomUUID()).matricule("K48-B1-1").email("user1@gmail.com")
+                        .name("User One").status(UserStatus.PENDING_ACTIVATION).build());
+
+        var result = csvImportService.importUsers(file, UUID.randomUUID(), true);
+
+        assertThat(result.credentials()).isNull();
+        verify(passwordResetService).sendWelcomeCredentials(org.mockito.ArgumentMatchers.any(User.class), anyString());
     }
 
     @Test

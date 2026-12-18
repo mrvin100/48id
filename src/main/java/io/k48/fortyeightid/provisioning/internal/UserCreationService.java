@@ -12,9 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Adds one person from the admin form. The rules are the same as for a CSV row: a K48
+ * Adds one person from the admin form. The rules are the same as for a CSV row: a valid
  * email, a batch such as B3 and a matricule that matches it. The account starts in
- * PENDING_ACTIVATION and the person gets the usual welcome email with a temporary password.
+ * PENDING_ACTIVATION and the person gets the usual welcome email with a temporary password,
+ * unless the admin asked to hand the password over; it is then returned once.
  * An admin can create the account directly with the ADMIN role.
  */
 @Service
@@ -27,8 +28,11 @@ class UserCreationService {
     private final PasswordResetPort passwordReset;
     private final AuditService auditService;
 
+    /** The new account, and its temporary password when the admin hands it over. */
+    record Created(User user, String temporaryPassword) {}
+
     @Transactional
-    User create(CreateUserRequest request, UUID adminId) {
+    Created create(CreateUserRequest request, UUID adminId) {
         var row = new CsvRow(1,
                 trim(request.matricule()), trim(request.email()), trim(request.name()),
                 trim(request.phone()), trim(request.batch()), trim(request.specialization()));
@@ -49,9 +53,13 @@ class UserCreationService {
         auditService.log(adminId, "USER_CREATED", Map.of(
                 "targetUser", user.getId().toString(),
                 "matricule", user.getMatricule(),
-                "role", role));
-        passwordReset.sendWelcomeCredentials(user, tempPassword);
-        return user;
+                "role", role,
+                "welcomeEmail", request.sendEmailOrDefault()));
+        if (request.sendEmailOrDefault()) {
+            passwordReset.sendWelcomeCredentials(user, tempPassword);
+            return new Created(user, null);
+        }
+        return new Created(user, tempPassword);
     }
 
     private static String trim(String value) {
