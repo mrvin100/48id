@@ -3,6 +3,7 @@ package io.k48.fortyeightid.provisioning.internal;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,7 +25,10 @@ class UserCreationController {
     @PostMapping
     ResponseEntity<CreatedUserResponse> createUser(@Valid @RequestBody CreateUserRequest request,
                                                    @AuthenticationPrincipal String adminId) {
-        var user = userCreationService.create(request, UUID.fromString(adminId));
-        return ResponseEntity.status(HttpStatus.CREATED).body(CreatedUserResponse.from(user));
+        var created = userCreationService.create(request, UUID.fromString(adminId));
+        // The response may carry a temporary password: never cache it.
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .body(CreatedUserResponse.from(created.user(), created.temporaryPassword()));
     }
 }

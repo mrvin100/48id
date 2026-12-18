@@ -2,6 +2,7 @@ package io.k48.fortyeightid.provisioning.internal;
 
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -39,6 +40,7 @@ class CsvImportController {
     @PostMapping("/import")
     ResponseEntity<CsvImportResult> importUsers(
             @RequestParam("file") MultipartFile file,
+            @RequestParam(name = "sendEmail", defaultValue = "true") boolean sendEmail,
             @AuthenticationPrincipal String adminId) {
 
         // CsvImportException is intentionally handled here to return CsvImportResult format
@@ -56,8 +58,9 @@ class CsvImportController {
                 );
             }
 
-            var result = csvImportService.importUsers(file, parsedAdminId);
-            return ResponseEntity.ok(result);
+            var result = csvImportService.importUsers(file, parsedAdminId, sendEmail);
+            // The result may carry temporary passwords: never cache it.
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
         } catch (CsvImportService.CsvImportException e) {
             return ResponseEntity.badRequest().body(
                     new CsvImportResult(0, 0, java.util.List.of(

@@ -39,11 +39,20 @@ class CsvImportService {
 
     String generateTemplate() {
         var header = String.join(",", EXPECTED_HEADER);
-        var exampleRow = "K48-B1-1,john.doe@k48.io,John Doe,+237600000000,B1,Software Engineering";
+        var exampleRow = "K48-B1-1,john.doe@example.com,John Doe,+237600000000,B1,Software Engineering";
         return header + "\n" + exampleRow + "\n";
     }
 
     CsvImportResult importUsers(MultipartFile file, UUID adminId) {
+        return importUsers(file, adminId, true);
+    }
+
+    /**
+     * Imports the rows of the file. With {@code sendEmail} false nobody gets the welcome
+     * email: the result carries each new account's temporary password instead, once, for
+     * the admin to hand over. Nothing stores these passwords in clear.
+     */
+    CsvImportResult importUsers(MultipartFile file, UUID adminId, boolean sendEmail) {
         try {
             validateFileFormat(file);
             var rows = parseAndValidateCsv(file);
@@ -52,7 +61,7 @@ class CsvImportService {
                 throw new CsvImportException("CSV_NO_DATA_ROWS", "CSV file contains no data rows");
             }
 
-            return processImport(rows, adminId);
+            return processImport(rows, adminId, sendEmail);
         } catch (IOException | CsvException e) {
             log.error("Failed to parse CSV file: {}", e.getMessage(), e);
             throw new CsvImportException("INVALID_FILE_FORMAT", "Failed to parse CSV file: " + e.getMessage());
@@ -108,8 +117,9 @@ class CsvImportService {
         }
     }
 
-    private CsvImportResult processImport(List<CsvRow> rows, UUID adminId) {
+    private CsvImportResult processImport(List<CsvRow> rows, UUID adminId, boolean sendEmail) {
         var errors = new ArrayList<CsvRowError>();
+        var credentials = new ArrayList<CsvImportResult.Credential>();
         var successCount = 0;
 
         for (var row : rows) {
@@ -131,7 +141,12 @@ class CsvImportService {
                         tempPassword
                 );
 
-                passwordResetService.sendWelcomeCredentials(user, tempPassword);
+                if (sendEmail) {
+                    passwordResetService.sendWelcomeCredentials(user, tempPassword);
+                } else {
+                    credentials.add(new CsvImportResult.Credential(row.rowNumber(), user.getMatricule(),
+                            user.getName(), user.getEmail(), tempPassword));
+                }
                 successCount++;
             } catch (DuplicateMatriculeException e) {
                 errors.add(new CsvRowError(row.rowNumber(), row.matricule(), "MATRICULE_ALREADY_EXISTS"));
@@ -146,10 +161,11 @@ class CsvImportService {
         auditService.log(adminId, "CSV_IMPORT", Map.of(
                 "totalRows", rows.size(),
                 "imported", successCount,
-                "failed", errors.size()
+                "failed", errors.size(),
+                "welcomeEmail", sendEmail
         ));
 
-        return new CsvImportResult(successCount, errors.size(), errors);
+        return new CsvImportResult(successCount, errors.size(), errors, sendEmail ? null : credentials);
     }
 
     /** Checks one row with the rules of an import; null when it is valid. Also used by the form. */
@@ -171,9 +187,6 @@ class CsvImportService {
         }
         if (!EMAIL_PATTERN.matcher(row.email()).matches()) {
             return new CsvRowError(row.rowNumber(), row.matricule(), "INVALID_EMAIL_FORMAT");
-        }
-        if (!row.email().toLowerCase().endsWith("@k48.io")) {
-            return new CsvRowError(row.rowNumber(), row.matricule(), "INVALID_EMAIL_DOMAIN");
         }
         if (!BATCH_PATTERN.matcher(row.batch()).matches()) {
             return new CsvRowError(row.rowNumber(), row.matricule(), "INVALID_BATCH_FORMAT");
