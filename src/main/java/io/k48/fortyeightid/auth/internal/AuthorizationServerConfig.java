@@ -9,12 +9,14 @@ import io.github.bucket4j.BucketConfiguration;
 import io.k48.fortyeightid.identity.UserQueryService;
 import io.k48.fortyeightid.shared.config.RateLimitBucketStore;
 import io.k48.fortyeightid.shared.config.RateLimitFilter;
+import io.k48.fortyeightid.auth.SignInAppDirectory;
 import java.net.URI;
-import java.time.Duration;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -29,7 +31,9 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.oidc.OidcScopes;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.authorization.JdbcOAuth2AuthorizationConsentService;
 import org.springframework.security.oauth2.server.authorization.JdbcOAuth2AuthorizationService;
+import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
@@ -37,7 +41,6 @@ import org.springframework.security.oauth2.server.authorization.config.annotatio
 import org.springframework.security.oauth2.server.authorization.config.annotation.web.configurers.OAuth2AuthorizationServerConfigurer;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
-import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 import org.springframework.security.web.SecurityFilterChain;
@@ -62,6 +65,7 @@ class AuthorizationServerConfig {
 
     static final String SIGN_IN_PAGE = "/login";
     static final String KEY_ID = "48id-key-1";
+    static final String CONSENT_PAGE = "/oauth2/consent";
 
     @Bean
     @Order(1)
@@ -72,7 +76,9 @@ class AuthorizationServerConfig {
 
         http
             .securityMatcher(authorizationServer.getEndpointsMatcher())
-            .with(authorizationServer, server -> server.oidc(Customizer.withDefaults()))
+            .with(authorizationServer, server -> server
+                .authorizationEndpoint(endpoint -> endpoint.consentPage(CONSENT_PAGE))
+                .oidc(Customizer.withDefaults()))
             .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
             // The OIDC user info endpoint takes the access token as a bearer token.
             .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.decoder(userInfoDecoder)))
@@ -102,8 +108,11 @@ class AuthorizationServerConfig {
                 ? oidcProperties.getPortalUrl() : SIGN_IN_PAGE + "?signed_in");
 
         http
-            .securityMatcher(SIGN_IN_PAGE)
-            .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+            .securityMatcher(SIGN_IN_PAGE, CONSENT_PAGE)
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers(CONSENT_PAGE).authenticated()
+                .anyRequest().permitAll())
+            .exceptionHandling(ex -> ex.authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint(SIGN_IN_PAGE)))
             .authenticationManager(new ProviderManager(new SignInAuthenticationProvider(authService)))
             .formLogin(form -> form
                 .loginPage(SIGN_IN_PAGE)
@@ -112,7 +121,6 @@ class AuthorizationServerConfig {
                 .successHandler(successHandler)
                 .failureHandler(new SignInFailureHandler(SIGN_IN_PAGE)))
             .headers(headers -> headers
-                .contentSecurityPolicy(csp -> csp.policyDirectives(signInContentSecurityPolicy(oidcProperties)))
                 .frameOptions(frame -> frame.deny())
                 .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
             .addFilterBefore(new RateLimitFilter(rateLimitBucketStore, loginRateLimit, forgotPasswordRateLimit,
@@ -121,16 +129,20 @@ class AuthorizationServerConfig {
     }
 
     /**
-     * After the form is sent, the browser follows redirects to the app's callback, and
-     * browsers check those redirects against form-action. So the apps' origins are
-     * listed there, and nothing else is allowed.
+     * After a form on the sign-in or consent page is sent, the browser follows redirects
+     * to the app's callback, and browsers check those redirects against form-action. So
+     * the page lists the first-party apps' origins and the origins of the app being
+     * signed in to, and nothing else. The pages set it themselves, since the app
+     * changes from one request to the next.
      */
-    static String signInContentSecurityPolicy(OidcProperties oidcProperties) {
+    static String signInContentSecurityPolicy(OidcProperties oidcProperties, Collection<String> appRedirectUris) {
         Set<String> formTargets = new LinkedHashSet<>();
         formTargets.add("'self'");
-        oidcProperties.getClients().values().stream()
-                .filter(OidcProperties.Client::isConfigured)
-                .flatMap(client -> client.getRedirectUris().stream())
+        java.util.stream.Stream.concat(
+                        oidcProperties.getClients().values().stream()
+                                .filter(OidcProperties.Client::isConfigured)
+                                .flatMap(client -> client.getRedirectUris().stream()),
+                        appRedirectUris.stream())
                 .map(AuthorizationServerConfig::origin)
                 .filter(AuthorizationServerConfig::hasText)
                 .forEach(formTargets::add);
@@ -173,15 +185,22 @@ class AuthorizationServerConfig {
     }
 
     @Bean
+    OAuth2AuthorizationConsentService oauth2AuthorizationConsentService(JdbcTemplate jdbcTemplate,
+                                                                       RegisteredClientRepository registeredClientRepository) {
+        return new JdbcOAuth2AuthorizationConsentService(jdbcTemplate, registeredClientRepository);
+    }
+
+    @Bean
     OAuth2AuthorizationService oauth2AuthorizationService(JdbcTemplate jdbcTemplate,
                                                          RegisteredClientRepository registeredClientRepository) {
         return new JdbcOAuth2AuthorizationService(jdbcTemplate, registeredClientRepository);
     }
 
     @Bean
-    RegisteredClientRepository registeredClientRepository(OidcProperties oidcProperties,
-                                                          JwtConfig jwtConfig,
-                                                          PasswordEncoder passwordEncoder) {
+    SignInClientRepository registeredClientRepository(OidcProperties oidcProperties,
+                                                      JwtConfig jwtConfig,
+                                                      PasswordEncoder passwordEncoder,
+                                                      ObjectProvider<SignInAppDirectory> signInAppDirectory) {
         Map<String, RegisteredClient> byId = new LinkedHashMap<>();
         oidcProperties.getClients().forEach((name, client) -> {
             if (!client.isConfigured()) {
@@ -190,7 +209,7 @@ class AuthorizationServerConfig {
             var registered = toRegisteredClient(name, client, jwtConfig, passwordEncoder);
             byId.put(registered.getId(), registered);
         });
-        return new ConfiguredClientRepository(byId);
+        return new SignInClientRepository(byId, signInAppDirectory, jwtConfig);
     }
 
     static RegisteredClient toRegisteredClient(String name, OidcProperties.Client client, JwtConfig jwtConfig,
@@ -213,11 +232,7 @@ class AuthorizationServerConfig {
                         .requireProofKey(true)
                         .requireAuthorizationConsent(false)
                         .build())
-                .tokenSettings(TokenSettings.builder()
-                        .accessTokenTimeToLive(Duration.ofSeconds(jwtConfig.getAccessTokenExpiry()))
-                        .refreshTokenTimeToLive(Duration.ofSeconds(jwtConfig.getRefreshTokenExpiry()))
-                        .reuseRefreshTokens(false)
-                        .build())
+                .tokenSettings(SignInClientRepository.tokenSettings(jwtConfig))
                 .build();
     }
 
@@ -225,25 +240,4 @@ class AuthorizationServerConfig {
         return value != null && !value.isBlank();
     }
 
-    /** Clients come from configuration; with none configured, every lookup finds nothing. */
-    private record ConfiguredClientRepository(Map<String, RegisteredClient> byId) implements RegisteredClientRepository {
-
-        @Override
-        public void save(RegisteredClient registeredClient) {
-            throw new UnsupportedOperationException("OIDC clients are set in configuration.");
-        }
-
-        @Override
-        public RegisteredClient findById(String id) {
-            return byId.get(id);
-        }
-
-        @Override
-        public RegisteredClient findByClientId(String clientId) {
-            return byId.values().stream()
-                    .filter(client -> client.getClientId().equals(clientId))
-                    .findFirst()
-                    .orElse(null);
-        }
-    }
 }
