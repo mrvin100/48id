@@ -312,6 +312,26 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(InvalidSignInAppException.class)
+    ProblemDetail handleInvalidSignInApp(InvalidSignInAppException ex) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Invalid Sign-In App");
+        problem.setType(URI.create("https://48id.k48.io/errors/invalid-sign-in-app"));
+        problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("code", "INVALID_SIGN_IN_APP");
+        return problem;
+    }
+
+    @ExceptionHandler(SignInAppNotFoundException.class)
+    ProblemDetail handleSignInAppNotFound(SignInAppNotFoundException ex) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        problem.setTitle("Sign-In App Not Found");
+        problem.setType(URI.create("https://48id.k48.io/errors/sign-in-app-not-found"));
+        problem.setProperty("timestamp", Instant.now());
+        problem.setProperty("code", "SIGN_IN_APP_NOT_FOUND");
+        return problem;
+    }
+
     /** A query parameter that cannot be converted, e.g. an unknown enum value such as status=DONE. */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
