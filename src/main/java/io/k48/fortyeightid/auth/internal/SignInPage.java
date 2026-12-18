@@ -32,13 +32,8 @@ final class SignInPage {
     static String render(Model model) {
         boolean fr = model.language() == Language.FR;
         var html = new StringBuilder(4096);
-        html.append("<!DOCTYPE html><html lang=\"").append(fr ? "fr" : "en").append("\"><head>")
-            .append("<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
-            .append("<meta name=\"robots\" content=\"noindex\">")
-            .append("<title>").append(fr ? "Connexion · 48ID" : "Sign in · 48ID").append("</title>")
-            .append("<style>").append(STYLE).append("</style></head><body><main>")
-            .append("<div class=\"brand\"><span class=\"mark\">48</span><span>48ID</span></div>")
-            .append("<h1>").append(fr ? "Connexion" : "Sign in").append("</h1>");
+        head(html, fr, fr ? "Connexion · 48ID" : "Sign in · 48ID");
+        html.append("<h1>").append(fr ? "Connexion" : "Sign in").append("</h1>");
 
         if (hasText(model.appName())) {
             html.append("<p class=\"lead\">")
@@ -89,6 +84,19 @@ final class SignInPage {
             .append("</p></main></body></html>");
         return html.toString();
     }
+
+    /**
+     * The 48ID mark, the cowrie shell of the portal (48id-web LogoMark), drawn on a
+     * 16-pixel grid with its slit in the K48 lime.
+     */
+    static final String LOGO_SVG = "<svg class=\"logo\" viewBox=\"0 0 16 16\" shape-rendering=\"crispEdges\" "
+            + "aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\">"
+            + "<rect width=\"16\" height=\"16\" rx=\"3\" fill=\"#0b0d0a\"/><path fill=\"#f4f4f5\" d=\"M6 1h1v1h-1zM7 1h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM10 4h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM11 5h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM11 6h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM9 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM11 8h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM10 9h1v1h-1zM11 9h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM9 10h1v1h-1zM11 10h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM6 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM10 12h1v1h-1zM5 13h1v1h-1zM6 13h1v1h-1zM9 13h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1z\"/><path fill=\"#a1a1aa\" d=\"M10 2h1v1h-1zM11 3h1v1h-1zM11 4h1v1h-1zM12 5h1v1h-1zM12 6h1v1h-1zM12 7h1v1h-1zM12 8h1v1h-1zM12 9h1v1h-1zM12 10h1v1h-1zM11 11h1v1h-1zM11 12h1v1h-1zM10 13h1v1h-1zM8 14h1v1h-1zM9 14h1v1h-1z\"/><path fill=\"#c6f432\" d=\"M7 3h1v1h-1zM8 3h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM7 11h1v1h-1zM8 11h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM7 13h1v1h-1zM8 13h1v1h-1z\"/>"
+            + "</svg>";
+
+    private static final String FAVICON = "data:image/svg+xml;base64,"
+            + java.util.Base64.getEncoder().encodeToString(LOGO_SVG.replace(" class=\"logo\"", "")
+                    .replace(" aria-hidden=\"true\"", "").getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
     record ConsentModel(Language language, String appName, String teamName, String clientId, String state,
                         List<String> scopes) {
@@ -156,9 +164,13 @@ final class SignInPage {
         html.append("<!DOCTYPE html><html lang=\"").append(fr ? "fr" : "en").append("\"><head>")
             .append("<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
             .append("<meta name=\"robots\" content=\"noindex\">")
+            .append("<meta name=\"theme-color\" content=\"#0b0d0a\">")
+            .append("<link rel=\"icon\" type=\"image/svg+xml\" href=\"").append(FAVICON).append("\">")
             .append("<title>").append(escape(title)).append("</title>")
             .append("<style>").append(STYLE).append("</style></head><body><main>")
-            .append("<div class=\"brand\"><span class=\"mark\">48</span><span>48ID</span></div>");
+            .append("<div class=\"brand\">").append(LOGO_SVG)
+            .append("<span class=\"word\">48<span class=\"accent\">ID</span></span>")
+            .append("<span class=\"tag\">").append(fr ? "Compte K48" : "K48 account").append("</span></div>");
     }
 
     private static void foot(StringBuilder html, boolean fr) {
@@ -204,35 +216,52 @@ final class SignInPage {
     }
 
     private static final String STYLE = """
-            :root{color-scheme:light dark;--bg:#fafafa;--card:#fff;--fg:#171717;--muted:#737373;--border:#e5e5e5;\
-            --primary:#171717;--on-primary:#fafafa;--error:#b91c1c;--error-bg:#fef2f2;--ok:#15803d;--ok-bg:#f0fdf4}
-            @media (prefers-color-scheme:dark){:root{--bg:#0a0a0a;--card:#171717;--fg:#fafafa;--muted:#a3a3a3;\
-            --border:#262626;--primary:#fafafa;--on-primary:#171717;--error:#fca5a5;--error-bg:#450a0a;--ok:#86efac;--ok-bg:#052e16}}
+            :root{color-scheme:light dark;--bg:#f4f5f0;--card:#fff;--fg:#0b0d0a;--muted:#5f6359;--border:#e3e5dc;\
+            --ink:#0b0d0a;--lime:#c6f432;--primary:#0b0d0a;--on-primary:#f4f4f5;--focus:#7fa300;\
+            --error:#b91c1c;--error-bg:#fef2f2;--ok:#3f6212;--ok-bg:#f2fbd8}
+            @media (prefers-color-scheme:dark){:root{--bg:#070806;--card:#11130f;--fg:#f4f4f5;--muted:#a1a39b;\
+            --border:#23261f;--primary:#c6f432;--on-primary:#0b0d0a;--focus:#c6f432;\
+            --error:#fca5a5;--error-bg:#450a0a;--ok:#d9f99d;--ok-bg:#1a2e05}}
             *{box-sizing:border-box}
             body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;\
-            background:var(--bg);color:var(--fg);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-            main{width:100%;max-width:380px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:32px 28px}
-            .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.02em}
-            .mark{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;\
-            background:var(--primary);color:var(--on-primary);font-size:13px;font-weight:700}
+            color:var(--fg);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;\
+            background:radial-gradient(60rem 30rem at 50% -10%,rgba(198,244,50,.22),transparent 60%),var(--bg)}
+            main{position:relative;width:100%;max-width:392px;background:var(--card);border:1px solid var(--border);\
+            border-radius:16px;padding:32px 28px;box-shadow:0 1px 2px rgba(11,13,10,.04),0 12px 32px -12px rgba(11,13,10,.18);\
+            overflow:hidden;animation:rise .35s ease-out both}
+            main::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;\
+            background:linear-gradient(90deg,var(--ink),var(--lime) 55%,var(--ink));background-size:200% 100%;\
+            animation:sheen 6s linear infinite}
+            .brand{display:flex;align-items:center;gap:10px}
+            .logo{width:36px;height:36px;border-radius:9px;flex:none;box-shadow:0 0 0 1px var(--border)}
+            .word{font-weight:800;font-size:20px;letter-spacing:-.01em}
+            .accent{background:var(--lime);color:var(--ink);border-radius:5px;padding:0 4px;margin-left:2px}
+            .tag{margin-left:auto;font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:2px 10px}
             h1{font-size:22px;margin:24px 0 4px}
             .lead{margin:0 0 20px;color:var(--muted)}
             .lead strong{color:var(--fg)}
             label{display:block;font-size:13px;font-weight:500;margin:14px 0 6px}
-            input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--fg);font:inherit}
-            input:focus{outline:2px solid var(--primary);outline-offset:1px}
-            button{width:100%;margin-top:22px;padding:11px 12px;border:0;border-radius:8px;background:var(--primary);\
-            color:var(--on-primary);font:inherit;font-weight:600;cursor:pointer}
-            .notice{margin:0 0 8px;padding:10px 12px;border-radius:8px;font-size:14px}
+            input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:transparent;color:var(--fg);font:inherit}
+            input:focus{outline:2px solid var(--focus);outline-offset:1px;border-color:transparent}
+            button{width:100%;margin-top:22px;padding:11px 12px;border:0;border-radius:9px;background:var(--primary);\
+            color:var(--on-primary);font:inherit;font-weight:600;cursor:pointer;transition:transform .12s ease,box-shadow .12s ease}
+            button:hover{box-shadow:0 0 0 3px rgba(198,244,50,.45)}
+            button:active{transform:translateY(1px)}
+            button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+            .notice{margin:0 0 8px;padding:10px 12px;border-radius:9px;font-size:14px}
             .notice.error{background:var(--error-bg);color:var(--error)}
             .notice.ok{background:var(--ok-bg);color:var(--ok)}
             .notice a{color:inherit;font-weight:600}
             .links{margin:16px 0 0;text-align:center;font-size:14px}
-            a{color:var(--fg)}
+            a{color:var(--fg);text-decoration-color:var(--lime);text-decoration-thickness:2px;text-underline-offset:3px}
             .scopes{margin:0 0 12px;padding-left:20px}
             .scopes li{margin:4px 0}
             .note{margin:0 0 4px;color:var(--muted);font-size:13px}
             button.secondary{margin-top:10px;background:transparent;color:var(--fg);border:1px solid var(--border)}
             .foot{margin:24px 0 0;padding-top:16px;border-top:1px solid var(--border);color:var(--muted);font-size:12px}
+            @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+            @keyframes sheen{to{background-position:-200% 0}}
+            @media (prefers-reduced-motion:reduce){main,main::before{animation:none}}
             """;
+
 }
