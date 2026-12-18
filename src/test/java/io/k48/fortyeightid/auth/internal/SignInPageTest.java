@@ -76,12 +76,43 @@ class SignInPageTest {
         properties.getClients().put("hub", hub);
         properties.getClients().put("other", unconfigured);
 
-        var policy = AuthorizationServerConfig.signInContentSecurityPolicy(properties);
+        var policy = AuthorizationServerConfig.signInContentSecurityPolicy(properties, List.of("https://app.operator.test/cb"));
 
         assertThat(policy)
-                .contains("form-action 'self' https://hub.k48.io http://localhost:3001;")
+                .contains("form-action 'self' https://hub.k48.io http://localhost:3001 https://app.operator.test;")
                 .contains("frame-ancestors 'none'")
                 .doesNotContain("evil.example")
                 .doesNotContain("script-src");
+    }
+
+    @Test
+    void consentNamesTheAppTheTeamAndWhatItReceives() {
+        var html = SignInPage.renderConsent(new SignInPage.ConsentModel(SignInPage.Language.FR,
+                "Club app", "Robotics <Club>", "op_abc", "st<ate", List.of("profile")));
+
+        assertThat(html)
+                .contains("Club app")
+                .contains("Robotics &lt;Club&gt;")
+                .contains("Votre nom, votre matricule")
+                .doesNotContain("Votre adresse email")
+                .contains("action=\"/oauth2/authorize\"")
+                .contains("name=\"client_id\" value=\"op_abc\"")
+                .contains("value=\"st&lt;ate\"")
+                .contains("name=\"scope\" value=\"profile\"");
+    }
+
+    @Test
+    void consentRefusalSendsNoScope() {
+        var html = SignInPage.renderConsent(new SignInPage.ConsentModel(SignInPage.Language.EN,
+                "Club app", null, "op_abc", "s", List.of("email")));
+        var refuseForm = html.substring(html.lastIndexOf("<form"));
+
+        assertThat(refuseForm).contains("Deny").doesNotContain("name=\"scope\"");
+        assertThat(html).contains("Your email address");
+    }
+
+    @Test
+    void unknownAppPageSaysSo() {
+        assertThat(SignInPage.renderUnknownApp(SignInPage.Language.EN)).contains("Unknown app");
     }
 }

@@ -285,12 +285,12 @@ class OperatorAccountService {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private OperatorAccount findAccount(UUID accountId) {
+    OperatorAccount findAccount(UUID accountId) {
         return operatorAccountRepository.findById(accountId)
                 .orElseThrow(() -> new OperatorAccountNotFoundException("Operator account not found: " + accountId));
     }
 
-    private void requireOwner(UUID accountId, UUID userId) {
+    void requireOwner(UUID accountId, UUID userId) {
         var m = operatorMembershipRepository.findByOperatorAccountIdAndUserId(accountId, userId)
                 .orElseThrow(() -> new OperatorOwnershipRequiredException("You are not a member of this operator account"));
         if (m.getStatus() != OperatorMemberStatus.ACTIVE)
@@ -299,7 +299,7 @@ class OperatorAccountService {
             throw new OperatorOwnershipRequiredException("Only the OWNER can perform this action");
     }
 
-    private void requireMember(UUID accountId, UUID userId) {
+    void requireMember(UUID accountId, UUID userId) {
         var m = operatorMembershipRepository.findByOperatorAccountIdAndUserId(accountId, userId)
                 .orElseThrow(() -> new OperatorOwnershipRequiredException("You are not a member of this operator account"));
         if (m.getStatus() != OperatorMemberStatus.ACTIVE)

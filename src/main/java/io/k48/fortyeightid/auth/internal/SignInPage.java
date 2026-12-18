@@ -1,5 +1,6 @@
 package io.k48.fortyeightid.auth.internal;
 
+import java.util.List;
 import java.util.Locale;
 import org.springframework.web.util.HtmlUtils;
 
@@ -89,6 +90,88 @@ final class SignInPage {
         return html.toString();
     }
 
+    record ConsentModel(Language language, String appName, String teamName, String clientId, String state,
+                        List<String> scopes) {
+    }
+
+    /**
+     * The consent screen: which operator app asks, which team runs it, what it receives.
+     * Accepting sends the requested scopes to the authorization endpoint; refusing sends
+     * none, which 48ID answers with access_denied to the app.
+     */
+    static String renderConsent(ConsentModel model) {
+        boolean fr = model.language() == Language.FR;
+        var html = new StringBuilder(4096);
+        head(html, fr, fr ? "Autoriser l'accès · 48ID" : "Allow access · 48ID");
+        html.append("<h1>").append(fr ? "Autoriser l'accès" : "Allow access").append("</h1>")
+            .append("<p class=\"lead\"><strong>").append(escape(model.appName())).append("</strong>");
+        if (hasText(model.teamName())) {
+            html.append(fr ? ", une application de l'équipe " : ", an app by the team ")
+                .append("<strong>").append(escape(model.teamName())).append("</strong>,");
+        }
+        html.append(fr ? " souhaite utiliser votre compte 48ID. Elle recevra :"
+                       : " wants to use your 48ID account. It will receive:")
+            .append("</p><ul class=\"scopes\">")
+            .append("<li>").append(fr ? "Votre identifiant 48ID" : "Your 48ID identifier").append("</li>");
+        if (model.scopes().contains("profile")) {
+            html.append("<li>").append(fr ? "Votre nom, votre matricule, votre promotion et votre spécialité"
+                                          : "Your name, matricule, batch and specialization").append("</li>");
+        }
+        if (model.scopes().contains("email")) {
+            html.append("<li>").append(fr ? "Votre adresse email" : "Your email address").append("</li>");
+        }
+        html.append("</ul><p class=\"note\">")
+            .append(fr ? "Elle ne reçoit jamais votre mot de passe. Cette application n'est pas gérée par K48 : n'acceptez que si vous la connaissez."
+                       : "It never receives your password. This app is not run by K48: only accept if you know it.")
+            .append("</p>");
+        html.append("<form method=\"post\" action=\"/oauth2/authorize\">")
+            .append(hidden("client_id", model.clientId()))
+            .append(hidden("state", model.state()));
+        for (var scope : model.scopes()) {
+            html.append(hidden("scope", scope));
+        }
+        html.append("<button type=\"submit\">").append(fr ? "Autoriser" : "Allow").append("</button></form>")
+            .append("<form method=\"post\" action=\"/oauth2/authorize\">")
+            .append(hidden("client_id", model.clientId()))
+            .append(hidden("state", model.state()))
+            .append("<button type=\"submit\" class=\"secondary\">").append(fr ? "Refuser" : "Deny").append("</button></form>");
+        foot(html, fr);
+        return html.toString();
+    }
+
+    static String renderUnknownApp(Language language) {
+        boolean fr = language == Language.FR;
+        var html = new StringBuilder(2048);
+        head(html, fr, "48ID");
+        html.append("<h1>").append(fr ? "Application inconnue" : "Unknown app").append("</h1>")
+            .append("<p class=\"lead\">")
+            .append(fr ? "Cette application n'est pas, ou plus, autorisée à utiliser 48ID."
+                       : "This app is not, or no longer, allowed to use 48ID.")
+            .append("</p>");
+        foot(html, fr);
+        return html.toString();
+    }
+
+    private static void head(StringBuilder html, boolean fr, String title) {
+        html.append("<!DOCTYPE html><html lang=\"").append(fr ? "fr" : "en").append("\"><head>")
+            .append("<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+            .append("<meta name=\"robots\" content=\"noindex\">")
+            .append("<title>").append(escape(title)).append("</title>")
+            .append("<style>").append(STYLE).append("</style></head><body><main>")
+            .append("<div class=\"brand\"><span class=\"mark\">48</span><span>48ID</span></div>");
+    }
+
+    private static void foot(StringBuilder html, boolean fr) {
+        html.append("<p class=\"foot\">")
+            .append(fr ? "48ID est le compte unique des apprenants et alumni de K48."
+                       : "48ID is the single account for K48 learners and alumni.")
+            .append("</p></main></body></html>");
+    }
+
+    private static String hidden(String name, String value) {
+        return "<input type=\"hidden\" name=\"" + escape(name) + "\" value=\"" + escape(value == null ? "" : value) + "\">";
+    }
+
     static String errorMessage(String error, boolean fr) {
         if (error == null) {
             return null;
@@ -146,6 +229,10 @@ final class SignInPage {
             .notice a{color:inherit;font-weight:600}
             .links{margin:16px 0 0;text-align:center;font-size:14px}
             a{color:var(--fg)}
+            .scopes{margin:0 0 12px;padding-left:20px}
+            .scopes li{margin:4px 0}
+            .note{margin:0 0 4px;color:var(--muted);font-size:13px}
+            button.secondary{margin-top:10px;background:transparent;color:var(--fg);border:1px solid var(--border)}
             .foot{margin:24px 0 0;padding-top:16px;border-top:1px solid var(--border);color:var(--muted);font-size:12px}
             """;
 }

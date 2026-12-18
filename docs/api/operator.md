@@ -183,6 +183,76 @@ Revoke the API key. Returns `204 No Content`.
 
 ---
 
+## Sign-in apps (OpenID Connect)
+
+A team registers its own apps to sign people in with 48ID, without a redeploy of 48ID. Active members can list them; only the OWNER can change them. A team can have at most 5 apps.
+
+Rules for redirect URIs: absolute `https` URLs, at most 5, no fragment and no user info. Plain `http` is accepted only for `localhost` and `127.0.0.1`, for local testing.
+
+People see a consent screen the first time they sign in to an operator app. It names the app and the team, and lists what the app receives. Their answer is remembered.
+
+### `GET /api/v1/operator/sign-in-apps?accountId=`
+
+**Response `200`:**
+```json
+[
+  {
+    "id": "app-uuid",
+    "name": "Robotics Club",
+    "clientId": "op_9bdc576e84a0c54e6f227abe",
+    "redirectUris": ["https://club.example/callback"],
+    "postLogoutRedirectUris": [],
+    "enabled": true,
+    "createdAt": "...",
+    "updatedAt": "...",
+    "secretRotatedAt": null
+  }
+]
+```
+
+---
+
+### `POST /api/v1/operator/sign-in-apps?accountId=`
+
+OWNER only.
+
+**Request body:**
+```json
+{
+  "name": "Robotics Club",
+  "redirectUris": ["https://club.example/callback"],
+  "postLogoutRedirectUris": ["https://club.example/"]
+}
+```
+
+**Response `201`:** `{ "app": { …same shape as GET… }, "clientSecret": "shown_once" }`
+
+The client secret is shown once only. 48ID keeps a hash of it.
+
+---
+
+### `PUT /api/v1/operator/sign-in-apps/{appId}?accountId=`
+
+OWNER only. Same body as POST. Removing a redirect URI cancels the sign-ins that are still in progress for that app.
+
+### `POST /api/v1/operator/sign-in-apps/{appId}/rotate-secret?accountId=`
+
+OWNER only. Returns `{ "clientId", "clientSecret", "rotatedAt" }`. The old secret stops working at once.
+
+### `PUT /api/v1/operator/sign-in-apps/{appId}/enabled?accountId=`
+
+OWNER only. Body `{ "enabled": false }`. A disabled app can no longer sign anyone in, and its refresh tokens stop working.
+
+### `DELETE /api/v1/operator/sign-in-apps/{appId}?accountId=`
+
+OWNER only. Deletes the app, its refresh tokens and the consents people gave it. Returns `204 No Content`.
+
+Errors: `400 INVALID_SIGN_IN_APP` when a rule above is broken, `404 SIGN_IN_APP_NOT_FOUND` for an app that is not in this team, `403 OPERATOR_OWNERSHIP_REQUIRED` for a collaborator.
+
+Audit events: `OPERATOR_SIGN_IN_APP_CREATED`, `_UPDATED`, `_SECRET_ROTATED`, `_ENABLED`, `_DISABLED`, `_DELETED`.
+
+---
+
 ## Users (API Consumers)
 
 ### `GET /api/v1/operator/users?accountId=`

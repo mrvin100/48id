@@ -4,9 +4,14 @@ import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
+import org.springframework.security.oauth2.core.oidc.OidcScopes;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
@@ -40,19 +45,59 @@ class SignInPageController {
                       @RequestParam(name = "signed_in", required = false) String signedIn) {
         var csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
         var authorization = savedAuthorizationRequest(request, response);
+        var client = client(authorization.getFirst("client_id"));
+        var redirectUri = decode(authorization.getFirst("redirect_uri"));
+        // Only a callback that the app registered is let through by the page's policy.
+        List<String> appCallbacks = client != null && redirectUri != null && client.getRedirectUris().contains(redirectUri)
+                ? List.of(redirectUri) : List.of();
+        response.setHeader("Content-Security-Policy",
+                AuthorizationServerConfig.signInContentSecurityPolicy(oidcProperties, appCallbacks));
         // The app can pass the language its page was in (ui_locales); otherwise the
         // browser's language decides.
         var uiLocales = authorization.getFirst("ui_locales");
-        var language = SignInPage.Language.from(uiLocales != null ? uiLocales : request.getHeader("Accept-Language"));
+        var language = SignInPage.Language.from(uiLocales != null ? decode(uiLocales) : request.getHeader("Accept-Language"));
         return SignInPage.render(new SignInPage.Model(
                 language,
-                appName(authorization.getFirst("client_id")),
+                client == null ? null : client.getClientName(),
                 error,
                 signedIn != null,
                 csrf == null ? null : csrf.getParameterName(),
                 csrf == null ? null : csrf.getToken(),
                 resetPasswordUrl,
                 oidcProperties.getPortalUrl()));
+    }
+
+    /**
+     * Asks the person to agree before an operator team's app receives their identity.
+     * 48ID shows it only for operator apps, and only until the person has agreed once.
+     */
+    @GetMapping(value = AuthorizationServerConfig.CONSENT_PAGE, produces = MediaType.TEXT_HTML_VALUE)
+    @ResponseBody
+    String consentPage(HttpServletRequest request, HttpServletResponse response,
+                       @RequestParam(name = OAuth2ParameterNames.CLIENT_ID) String clientId,
+                       @RequestParam(name = OAuth2ParameterNames.SCOPE, required = false) String scope,
+                       @RequestParam(name = OAuth2ParameterNames.STATE) String state) {
+        var client = registeredClientRepository.findByClientId(clientId);
+        if (client == null) {
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            response.setHeader("Content-Security-Policy",
+                    AuthorizationServerConfig.signInContentSecurityPolicy(oidcProperties, List.of()));
+            return SignInPage.renderUnknownApp(SignInPage.Language.from(request.getHeader("Accept-Language")));
+        }
+        response.setHeader("Content-Security-Policy",
+                AuthorizationServerConfig.signInContentSecurityPolicy(oidcProperties, client.getRedirectUris()));
+        var requested = scope == null ? List.<String>of() : Arrays.stream(scope.split(" "))
+                .filter(s -> !s.isBlank() && !OidcScopes.OPENID.equals(s))
+                .filter(client.getScopes()::contains)
+                .toList();
+        String teamName = client.getClientSettings().getSetting(SignInClientRepository.TEAM_NAME);
+        return SignInPage.renderConsent(new SignInPage.ConsentModel(
+                SignInPage.Language.from(request.getHeader("Accept-Language")),
+                client.getClientName(),
+                teamName,
+                client.getClientId(),
+                state,
+                requested));
     }
 
     /** Query parameters of the authorization request kept in the session, if any. */
@@ -65,12 +110,12 @@ class SignInPageController {
         return UriComponentsBuilder.fromUriString(saved.getRedirectUrl()).build(true).getQueryParams();
     }
 
-    /** The name of the app the person is signing in to. */
-    private String appName(String clientId) {
-        if (clientId == null) {
-            return null;
-        }
-        var client = registeredClientRepository.findByClientId(UriUtils.decode(clientId, StandardCharsets.UTF_8));
-        return client == null ? null : client.getClientName();
+    private RegisteredClient client(String encodedClientId) {
+        var clientId = decode(encodedClientId);
+        return clientId == null ? null : registeredClientRepository.findByClientId(clientId);
+    }
+
+    private static String decode(String value) {
+        return value == null ? null : UriUtils.decode(value, StandardCharsets.UTF_8);
     }
 }
