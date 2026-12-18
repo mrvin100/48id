@@ -115,4 +115,21 @@ class SignInPageTest {
     void unknownAppPageSaysSo() {
         assertThat(SignInPage.renderUnknownApp(SignInPage.Language.EN)).contains("Unknown app");
     }
+
+    @Test
+    void showsThe48IdMarkAndFaviconOnEveryPage() {
+        var signIn = SignInPage.render(model(SignInPage.Language.FR, "48hub", null));
+        var consent = SignInPage.renderConsent(new SignInPage.ConsentModel(SignInPage.Language.EN,
+                "Club app", "Club", "op_abc", "s", List.of()));
+        var unknown = SignInPage.renderUnknownApp(SignInPage.Language.FR);
+
+        for (var html : List.of(signIn, consent, unknown)) {
+            assertThat(html)
+                    .contains("<svg class=\"logo\"")
+                    .contains("#c6f432")
+                    .contains("rel=\"icon\" type=\"image/svg+xml\" href=\"data:image/svg+xml;base64,")
+                    .doesNotContain("<script");
+        }
+        assertThat(signIn).contains("prefers-reduced-motion");
+    }
 }
