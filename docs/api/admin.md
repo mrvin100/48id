@@ -44,6 +44,33 @@ Retrieve paginated list of users with optional filtering.
 
 ---
 
+### `POST /api/v1/admin/users`
+
+Adds one person without a CSV file, as a student or an admin. The rules are those of a CSV row: an `@k48.io` email, a batch such as `B3` and a matricule that matches it (`K48-B3-…`). The account starts in `PENDING_ACTIVATION` and the person receives the welcome email with a temporary password.
+
+**Request:**
+```json
+{
+  "matricule": "K48-B3-1",
+  "email": "vincent.youmssi@k48.io",
+  "name": "Vincent Youmssi",
+  "phone": "+237600000000",
+  "batch": "B3",
+  "specialization": "Software Engineering",
+  "role": "ADMIN"
+}
+```
+
+`phone` is optional. `role` is `STUDENT` (default) or `ADMIN`; `OPERATOR` is earned through an operator account.
+
+**Response `201`:** the created account (`id`, `matricule`, `email`, `name`, `batch`, `specialization`, `status`, `roles`).
+
+**Errors:** `400` with `code` `INVALID_EMAIL_DOMAIN`, `INVALID_EMAIL_FORMAT`, `INVALID_BATCH_FORMAT`, `INVALID_MATRICULE_FORMAT` or `VALIDATION_ERROR`; `409` with `MATRICULE_ALREADY_EXISTS` or `EMAIL_ALREADY_IN_USE`.
+
+Audit event: `USER_CREATED`.
+
+---
+
 ### `PUT /api/v1/admin/users/{id}/status`
 
 Change user account status. Suspending an account ends its sessions at once: its refresh tokens are deleted and its current access tokens are refused from the next request.
