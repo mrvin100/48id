@@ -262,4 +262,31 @@ class AuthServiceTest {
                 .roles(Set.of(role))
                 .build();
     }
+
+    @Test
+    void login_saysHowManyTriesRemain_whenPasswordIsWrong() {
+        var user = createUser(UUID.randomUUID(), "hashed");
+        when(userQueryService.findByMatricule("K48-B1-1")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
+        when(loginAttemptService.recordFailedAttempt("K48-B1-1")).thenReturn(false);
+        when(loginAttemptService.remainingAttempts("K48-B1-1")).thenReturn(3);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("K48-B1-1", "wrong")))
+                .isInstanceOfSatisfying(io.k48.fortyeightid.shared.exception.InvalidCredentialsException.class,
+                        e -> assertThat(e.getAttemptsLeft()).isEqualTo(3));
+    }
+
+    @Test
+    void login_reportsTheLockAndItsLength_whenThisAttemptLocksTheAccount() {
+        var user = createUser(UUID.randomUUID(), "hashed");
+        when(userQueryService.findByMatricule("K48-B1-1")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
+        when(loginAttemptService.recordFailedAttempt("K48-B1-1")).thenReturn(true);
+        when(loginAttemptService.getRemainingLockoutTime("K48-B1-1")).thenReturn(900L);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("K48-B1-1", "wrong")))
+                .isInstanceOfSatisfying(io.k48.fortyeightid.shared.exception.AccountLockedException.class,
+                        e -> assertThat(e.getRemainingSeconds()).isEqualTo(900L))
+                .hasMessageContaining("Try again in 15 minutes.");
+    }
 }

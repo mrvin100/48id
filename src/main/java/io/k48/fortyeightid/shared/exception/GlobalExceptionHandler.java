@@ -38,6 +38,9 @@ public class GlobalExceptionHandler {
         problem.setType(URI.create("https://48id.k48.io/errors/invalid-credentials"));
         problem.setProperty("timestamp", Instant.now());
         problem.setProperty("code", "INVALID_CREDENTIALS");
+        if (ex instanceof InvalidCredentialsException invalid) {
+            problem.setProperty("remainingAttempts", invalid.getAttemptsLeft());
+        }
         return problem;
     }
 

@@ -101,4 +101,20 @@ class LoginAttemptServiceTest {
         assertThat(service.getFailedAttempts(MATRICULE)).isEqualTo(3);
         assertThat(service.getFailedAttempts(MATRICULE)).isZero();
     }
+
+    @Test
+    void countsTheTriesLeftBeforeTheLock() {
+        when(redisTemplate.hasKey("lockout:" + MATRICULE)).thenReturn(false);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        when(valueOps.get("attempts:" + MATRICULE)).thenReturn("2");
+
+        assertThat(service.remainingAttempts(MATRICULE)).isEqualTo(3);
+    }
+
+    @Test
+    void hasNoTriesLeftWhileLocked() {
+        when(redisTemplate.hasKey("lockout:" + MATRICULE)).thenReturn(true);
+
+        assertThat(service.remainingAttempts(MATRICULE)).isZero();
+    }
 }

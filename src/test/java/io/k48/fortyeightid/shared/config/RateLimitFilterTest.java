@@ -143,7 +143,35 @@ class RateLimitFilterTest {
         filter.doFilter(blocked, response, chain);
 
         assertThat(response.getStatus()).isEqualTo(303);
-        assertThat(response.getHeader("Location")).isEqualTo("/login?error=too_many_attempts");
+        assertThat(response.getHeader("Location")).matches("/login\\?error=too_many_attempts&retry=\\d+");
+        long retry = Long.parseLong(response.getHeader("Location").replaceAll(".*retry=", ""));
+        assertThat(retry).isBetween(1L, 15L * 60);
         assertThat(chain.getRequest()).isNull();
+    }
+
+    @Test
+    void saysHowLongToWaitWhenTheJsonLoginIsLimited() throws Exception {
+        MockHttpServletResponse response = null;
+        for (int i = 0; i < 6; i++) {
+            var request = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+            request.setRemoteAddr("10.0.8." + i);
+            request.setContentType("application/json");
+            request.setContent("{\"matricule\":\"K48-B1-8\"}".getBytes());
+            response = new MockHttpServletResponse();
+            filter.doFilter(request, response, new MockFilterChain());
+        }
+
+        assertThat(response.getStatus()).isEqualTo(429);
+        assertThat(response.getContentAsString())
+                .contains("\"retryAfterSeconds\":" + response.getHeader("Retry-After"))
+                .containsPattern("Try again in \\d+ (minutes?|seconds?)\\.");
+    }
+
+    @Test
+    void writesTheWaitInMinutesPastOneMinute() {
+        assertThat(RateLimitFilter.waitText(1)).isEqualTo("1 second");
+        assertThat(RateLimitFilter.waitText(45)).isEqualTo("45 seconds");
+        assertThat(RateLimitFilter.waitText(61)).isEqualTo("2 minutes");
+        assertThat(RateLimitFilter.waitText(542)).isEqualTo("10 minutes");
     }
 }
