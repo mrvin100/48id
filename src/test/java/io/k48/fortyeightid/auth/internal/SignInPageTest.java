@@ -132,4 +132,55 @@ class SignInPageTest {
         }
         assertThat(signIn).contains("prefers-reduced-motion");
     }
+
+    private SignInPage.Model model(SignInPage.Language language, String error, Long retry, Integer left) {
+        return new SignInPage.Model(language, null, error, false, "_csrf", "token-123",
+                "https://48id.k48.io/reset-password", "https://48id.k48.io/login", retry, left);
+    }
+
+    @Test
+    void saysWhenToTryAgainAfterTooManyAttempts() {
+        assertThat(SignInPage.render(model(SignInPage.Language.FR, "too_many_attempts", 542L, null)))
+                .contains("Trop de tentatives de connexion pour ce matricule. Réessayez dans 10 minutes.");
+        assertThat(SignInPage.render(model(SignInPage.Language.EN, "too_many_attempts", 30L, null)))
+                .contains("Try again in 30 seconds.");
+        assertThat(SignInPage.render(model(SignInPage.Language.FR, "locked", 60L, null)))
+                .contains("votre compte est bloqué. Réessayez dans 1 minute.");
+        assertThat(SignInPage.render(model(SignInPage.Language.FR, "locked", null, null)))
+                .contains("Attendez quelques minutes avant de réessayer.");
+    }
+
+    @Test
+    void saysHowManyTriesRemainAfterAWrongPassword() {
+        assertThat(SignInPage.render(model(SignInPage.Language.FR, "credentials", null, 3)))
+                .contains("Matricule ou mot de passe incorrect. Il vous reste 3 essais avant un blocage de 15 minutes.");
+        assertThat(SignInPage.render(model(SignInPage.Language.FR, "credentials", null, 1)))
+                .contains("Il vous reste 1 essai ");
+        assertThat(SignInPage.render(model(SignInPage.Language.EN, "credentials", null, 2)))
+                .contains("You have 2 tries left before a 15-minute lock.");
+    }
+
+    @Test
+    void addsTheWaitAndTriesLeftToTheRedirect() {
+        var response = new org.springframework.mock.web.MockHttpServletResponse();
+        assertThat(SignInFailureHandler.query(new SignInLockedException(840), response))
+                .isEqualTo("error=locked&retry=840");
+        assertThat(SignInFailureHandler.query(
+                new io.k48.fortyeightid.shared.exception.InvalidCredentialsException(4), response))
+                .isEqualTo("error=credentials&left=4");
+
+        response.setHeader("X-RateLimit-Remaining", "2");
+        assertThat(SignInFailureHandler.query(
+                new io.k48.fortyeightid.shared.exception.InvalidCredentialsException(4), response))
+                .isEqualTo("error=credentials&left=2");
+    }
+
+    @Test
+    void readsOnlySmallNumbersFromTheQueryString() {
+        assertThat(SignInPageController.boundedNumber("542", 86_400)).isEqualTo(542L);
+        assertThat(SignInPageController.boundedNumber("-1", 86_400)).isNull();
+        assertThat(SignInPageController.boundedNumber("9<b>", 86_400)).isNull();
+        assertThat(SignInPageController.boundedNumber("11", 10)).isNull();
+        assertThat(SignInPageController.boundedNumber(null, 10)).isNull();
+    }
 }

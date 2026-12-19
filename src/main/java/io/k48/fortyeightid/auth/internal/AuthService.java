@@ -7,6 +7,7 @@ import io.k48.fortyeightid.identity.User;
 import io.k48.fortyeightid.identity.UserQueryService;
 import io.k48.fortyeightid.identity.UserStatus;
 import io.k48.fortyeightid.shared.exception.AccountLockedException;
+import io.k48.fortyeightid.shared.exception.InvalidCredentialsException;
 import io.k48.fortyeightid.shared.exception.NewPasswordSameAsCurrentException;
 import io.k48.fortyeightid.shared.exception.PasswordPolicyViolationException;
 import io.k48.fortyeightid.shared.exception.UserNotFoundException;
@@ -58,8 +59,8 @@ class AuthService {
         var userOpt = userQueryService.findByMatricule(request.matricule());
 
         if (userOpt.isEmpty()) {
-            loginAttemptService.recordFailedAttempt(request.matricule());
-            throw new BadCredentialsException("Matricule or password is incorrect.");
+            boolean locked = loginAttemptService.recordFailedAttempt(request.matricule());
+            throw failedSignIn(request.matricule(), locked);
         }
 
         var user = userOpt.get();
@@ -82,7 +83,7 @@ class AuthService {
                         "reason", "Too many failed login attempts"
                 ), AuditOutcome.FAILURE);
             }
-            throw new BadCredentialsException("Matricule or password is incorrect.");
+            throw failedSignIn(request.matricule(), locked);
         }
 
         // Successful login - reset failed attempts
@@ -214,4 +215,15 @@ class AuthService {
         ));
     }
 
+
+    /**
+     * The error for a wrong matricule or password: the lock and how long it lasts when this
+     * attempt locked the account, otherwise how many tries remain.
+     */
+    private RuntimeException failedSignIn(String matricule, boolean locked) {
+        if (locked) {
+            return new AccountLockedException(loginAttemptService.getRemainingLockoutTime(matricule));
+        }
+        return new InvalidCredentialsException(loginAttemptService.remainingAttempts(matricule));
+    }
 }

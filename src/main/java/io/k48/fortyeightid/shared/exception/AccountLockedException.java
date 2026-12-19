@@ -9,8 +9,8 @@ public class AccountLockedException extends RuntimeException {
     private final long remainingSeconds;
     
     public AccountLockedException(long remainingSeconds) {
-        super(String.format("Account temporarily locked due to too many failed attempts. Try again in %d minutes.", 
-                remainingSeconds / 60));
+        super(String.format("Account temporarily locked due to too many failed attempts. Try again in %d minutes.",
+                Math.max(1, (remainingSeconds + 59) / 60)));
         this.remainingSeconds = remainingSeconds;
     }
     

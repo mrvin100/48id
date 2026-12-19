@@ -25,8 +25,19 @@ final class SignInPage {
         }
     }
 
+    /**
+     * What the page shows. {@code retryAfterSeconds} is how long a blocked sign-in has to
+     * wait and {@code attemptsLeft} how many tries remain after a wrong password; both are
+     * null when 48ID did not send them.
+     */
     record Model(Language language, String appName, String error, boolean signedIn,
-                 String csrfParameter, String csrfToken, String resetPasswordUrl, String portalUrl) {
+                 String csrfParameter, String csrfToken, String resetPasswordUrl, String portalUrl,
+                 Long retryAfterSeconds, Integer attemptsLeft) {
+
+        Model(Language language, String appName, String error, boolean signedIn,
+              String csrfParameter, String csrfToken, String resetPasswordUrl, String portalUrl) {
+            this(language, appName, error, signedIn, csrfParameter, csrfToken, resetPasswordUrl, portalUrl, null, null);
+        }
     }
 
     static String render(Model model) {
@@ -51,7 +62,7 @@ final class SignInPage {
                 .append("</p>");
         }
 
-        var message = errorMessage(model.error(), fr);
+        var message = errorMessage(model.error(), fr, model.retryAfterSeconds(), model.attemptsLeft());
         if (message != null) {
             html.append("<p class=\"notice error\" role=\"alert\">").append(message);
             if ("password_change".equals(model.error()) && hasText(model.portalUrl())) {
@@ -185,15 +196,25 @@ final class SignInPage {
     }
 
     static String errorMessage(String error, boolean fr) {
+        return errorMessage(error, fr, null, null);
+    }
+
+    /**
+     * The message for a reason code. When 48ID knows how long to wait or how many tries
+     * remain, the message says so, so the person knows exactly when to try again.
+     */
+    static String errorMessage(String error, boolean fr, Long retryAfterSeconds, Integer attemptsLeft) {
         if (error == null) {
             return null;
         }
         return switch (error) {
-            case "credentials" -> fr ? "Matricule ou mot de passe incorrect." : "Matricule or password is incorrect.";
-            case "too_many_attempts" -> fr ? "Trop de tentatives de connexion pour ce matricule. Attendez quelques minutes avant de réessayer."
-                                           : "Too many sign-in attempts for this matricule. Wait a few minutes before trying again.";
-            case "locked" -> fr ? "Trop d'essais. Votre compte est bloqué pendant quelques minutes, réessayez plus tard."
-                                : "Too many attempts. Your account is locked for a few minutes, try again later.";
+            case "credentials" -> credentialsMessage(fr, attemptsLeft);
+            case "too_many_attempts" -> (fr ? "Trop de tentatives de connexion pour ce matricule. "
+                                            : "Too many sign-in attempts for this matricule. ")
+                                        + retryMessage(fr, retryAfterSeconds);
+            case "locked" -> (fr ? "Trop de mots de passe incorrects : votre compte est bloqué. "
+                                 : "Too many wrong passwords: your account is locked. ")
+                             + retryMessage(fr, retryAfterSeconds);
             case "suspended" -> fr ? "Votre compte est suspendu. Contactez l'administration K48."
                                    : "Your account is suspended. Contact K48 administration.";
             case "password_change" -> fr ? "Votre mot de passe est temporaire. Changez-le d'abord sur le portail 48ID, puis revenez ici."
@@ -201,6 +222,38 @@ final class SignInPage {
             default -> fr ? "La connexion n'a pas abouti. Réessayez." : "Sign-in did not work. Try again.";
         };
     }
+
+    private static String credentialsMessage(boolean fr, Integer attemptsLeft) {
+        var base = fr ? "Matricule ou mot de passe incorrect." : "Matricule or password is incorrect.";
+        if (attemptsLeft == null || attemptsLeft <= 0) {
+            return base;
+        }
+        if (fr) {
+            return base + " Il vous reste " + attemptsLeft + (attemptsLeft == 1 ? " essai" : " essais")
+                    + " avant un blocage de " + LOCKOUT_MINUTES + " minutes.";
+        }
+        return base + " You have " + attemptsLeft + (attemptsLeft == 1 ? " try" : " tries")
+                + " left before a " + LOCKOUT_MINUTES + "-minute lock.";
+    }
+
+    /** "Try again in N minutes", or a general wait when 48ID did not say how long. */
+    static String retryMessage(boolean fr, Long retryAfterSeconds) {
+        if (retryAfterSeconds == null || retryAfterSeconds <= 0) {
+            return fr ? "Attendez quelques minutes avant de réessayer." : "Wait a few minutes before trying again.";
+        }
+        if (retryAfterSeconds < 60) {
+            return fr ? "Réessayez dans " + retryAfterSeconds + " secondes."
+                      : "Try again in " + retryAfterSeconds + " seconds.";
+        }
+        long minutes = (retryAfterSeconds + 59) / 60;
+        if (fr) {
+            return "Réessayez dans " + minutes + (minutes == 1 ? " minute." : " minutes.");
+        }
+        return "Try again in " + minutes + (minutes == 1 ? " minute." : " minutes.");
+    }
+
+    /** How long a lock lasts after too many wrong passwords, as the page tells it. */
+    private static final int LOCKOUT_MINUTES = 15;
 
     /** The reset link in emails points to the page that takes a token; the request page is its parent path. */
     private static String forgotPasswordUrl(String resetPasswordUrl) {

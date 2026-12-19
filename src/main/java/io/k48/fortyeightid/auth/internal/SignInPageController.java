@@ -42,6 +42,8 @@ class SignInPageController {
     @ResponseBody
     String signInPage(HttpServletRequest request, HttpServletResponse response,
                       @RequestParam(name = "error", required = false) String error,
+                      @RequestParam(name = "retry", required = false) String retry,
+                      @RequestParam(name = "left", required = false) String left,
                       @RequestParam(name = "signed_in", required = false) String signedIn) {
         var csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
         var authorization = savedAuthorizationRequest(request, response);
@@ -56,6 +58,7 @@ class SignInPageController {
         // browser's language decides.
         var uiLocales = authorization.getFirst("ui_locales");
         var language = SignInPage.Language.from(uiLocales != null ? decode(uiLocales) : request.getHeader("Accept-Language"));
+        var attemptsLeft = boundedNumber(left, MAX_ATTEMPTS_SHOWN);
         return SignInPage.render(new SignInPage.Model(
                 language,
                 client == null ? null : client.getClientName(),
@@ -64,7 +67,22 @@ class SignInPageController {
                 csrf == null ? null : csrf.getParameterName(),
                 csrf == null ? null : csrf.getToken(),
                 resetPasswordUrl,
-                oidcProperties.getPortalUrl()));
+                oidcProperties.getPortalUrl(),
+                boundedNumber(retry, MAX_RETRY_SECONDS),
+                attemptsLeft == null ? null : attemptsLeft.intValue()));
+    }
+
+    /** The longest wait the page will show: a day, well above any 48ID limit. */
+    private static final long MAX_RETRY_SECONDS = 86_400;
+    private static final long MAX_ATTEMPTS_SHOWN = 10;
+
+    /** A small whole number from the query string, or null when it is missing or not one. */
+    static Long boundedNumber(String value, long max) {
+        if (value == null || value.isEmpty() || value.length() > 6 || !value.chars().allMatch(Character::isDigit)) {
+            return null;
+        }
+        long number = Long.parseLong(value);
+        return number > max ? null : number;
     }
 
     /**

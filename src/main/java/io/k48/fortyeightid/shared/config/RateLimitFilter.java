@@ -74,7 +74,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             if (matricule != null && !matricule.isBlank()
                     && !tryConsume("login:" + matricule.trim().toUpperCase(Locale.ROOT), response, loginRateLimit)) {
                 response.setStatus(HttpStatus.SEE_OTHER.value());
-                response.setHeader("Location", request.getContextPath() + SIGN_IN_PAGE + "?error=too_many_attempts");
+                response.setHeader("Location", request.getContextPath() + SIGN_IN_PAGE
+                        + "?error=too_many_attempts&retry=" + retryAfterSeconds(response));
                 return;
             }
         } else if (path.equals(apiPrefix + "/auth/forgot-password")) {
@@ -115,11 +116,31 @@ public class RateLimitFilter extends OncePerRequestFilter {
         response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
         response.setContentType("application/json");
         try {
-            response.getWriter().write("{\"error\":\"Too Many Requests\",\"message\":\"Rate limit exceeded.\"}");
+            long retryAfter = retryAfterSeconds(response);
+            response.getWriter().write("{\"error\":\"Too Many Requests\",\"message\":\"Rate limit exceeded. Try again in "
+                    + waitText(retryAfter) + ".\",\"retryAfterSeconds\":" + retryAfter + "}");
         } catch (IOException e) {
             log.error("Failed to write rate limit response", e);
         }
         return false;
+    }
+
+    /** The wait that {@link #tryConsume} put in the Retry-After header. */
+    private static long retryAfterSeconds(HttpServletResponse response) {
+        try {
+            return Math.max(1, Long.parseLong(response.getHeader("Retry-After")));
+        } catch (NumberFormatException e) {
+            return 60;
+        }
+    }
+
+    /** "45 seconds" or "10 minutes", rounded up to the minute past one minute. */
+    static String waitText(long seconds) {
+        if (seconds < 60) {
+            return seconds + (seconds == 1 ? " second" : " seconds");
+        }
+        long minutes = (seconds + 59) / 60;
+        return minutes + (minutes == 1 ? " minute" : " minutes");
     }
 
     /** Takes one token from the bucket and sets the rate-limit headers; false when none is left. */

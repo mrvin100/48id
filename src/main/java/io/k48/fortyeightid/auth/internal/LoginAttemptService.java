@@ -103,6 +103,18 @@ public class LoginAttemptService implements LoginAttemptPort {
     }
 
     /**
+     * How many wrong passwords remain before the account is locked.
+     * @param matricule The user's matricule
+     * @return remaining tries, 0 when locked
+     */
+    public int remainingAttempts(String matricule) {
+        if (isLocked(matricule)) {
+            return 0;
+        }
+        return Math.max(0, MAX_ATTEMPTS - getFailedAttempts(matricule));
+    }
+
+    /**
      * Gets the number of failed attempts for a user.
      * @param matricule The user's matricule
      * @return number of failed attempts, or 0 if none
